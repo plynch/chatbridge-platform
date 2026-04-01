@@ -6,7 +6,6 @@ import {
   IconHelpCircle,
   IconInfoCircle,
   IconLayoutSidebarLeftCollapse,
-  IconMessageChatbot,
   IconPhotoPlus,
   IconSettingsFilled,
 } from '@tabler/icons-react'
@@ -156,12 +155,12 @@ export default function Sidebar() {
             <Flex
               align="center"
               gap="sm"
-              onClick={() => platform.openLink('https://chatboxai.app/')}
+              onClick={() => navigate({ to: '/' })}
               style={{ cursor: 'pointer' }}
             >
               <Image src={icon} w={20} h={20} />
               <Text span c="chatbox-secondary" size="xl" lh={1.2} fw="700">
-                Chatbox
+                ChatBridge
               </Text>
               {/\d/.test(versionHook.version) && (
                 <Text span c="chatbox-tertiary" size="sm">
@@ -247,21 +246,6 @@ export default function Sidebar() {
 
           {isSmallScreen ? (
             <Flex gap="md" align="center">
-              <NavLink
-                c="chatbox-secondary"
-                className="rounded"
-                label={t('My Copilots')}
-                leftSection={<ScalableIcon icon={IconMessageChatbot} size={20} />}
-                onClick={() => {
-                  navigate({
-                    to: '/copilots',
-                  })
-                  setShowSidebar(false)
-                }}
-                variant="light"
-                p="xs"
-              />
-
               {!versionHook.isExceeded && (
                 <ActionIcon
                   variant="transparent"
@@ -302,22 +286,6 @@ export default function Sidebar() {
             </Flex>
           ) : (
             <>
-              <NavLink
-                c="chatbox-secondary"
-                className="rounded"
-                label={t('My Copilots')}
-                leftSection={<ScalableIcon icon={IconMessageChatbot} size={20} />}
-                onClick={() => {
-                  navigate({
-                    to: '/copilots',
-                  })
-                  if (isSmallScreen) {
-                    setShowSidebar(false)
-                  }
-                }}
-                variant="light"
-                p="xs"
-              />
               <NavLink
                 c="chatbox-secondary"
                 className="rounded"

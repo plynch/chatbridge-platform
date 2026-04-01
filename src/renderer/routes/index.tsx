@@ -9,26 +9,21 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { v4 as uuidv4 } from 'uuid'
 import { z } from 'zod'
-import { trackJkClickEvent } from '@/analytics/jk'
-import { JK_EVENTS, JK_PAGE_NAMES } from '@/analytics/jk-events'
 import { MessageLayoutSelector } from '@/components/common/MessageLayoutPreview'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
 import { ImageInStorage } from '@/components/Image'
 import InputBox, { type InputBoxPayload } from '@/components/InputBox/InputBox'
 import HomepageIcon from '@/components/icons/HomepageIcon'
 import Page from '@/components/layout/Page'
-import { useMyCopilots, useRemoteCopilotsByCursor } from '@/hooks/useCopilots'
+import { useMyCopilots } from '@/hooks/useCopilots'
 import { useProviders } from '@/hooks/useProviders'
 import { useIsSmallScreen } from '@/hooks/useScreenChange'
 import { navigateToSettings } from '@/modals/Settings'
-import * as remote from '@/packages/remote'
-import platform from '@/platform'
 import { router } from '@/router'
-import { useAuthInfoStore } from '@/stores/authInfoStore'
 import { createSession as createSessionStore } from '@/stores/chatStore'
 import { submitNewUserMessage, switchCurrentSession } from '@/stores/sessionActions'
 import { initEmptyChatSession } from '@/stores/sessionHelpers'
-import { useLanguage, useSettingsStore } from '@/stores/settingsStore'
+import { useSettingsStore } from '@/stores/settingsStore'
 import { useUIStore } from '@/stores/uiStore'
 import { getHomeWelcomeCardMode } from '@/utils/homeWelcomeCard'
 
@@ -64,13 +59,7 @@ function Index() {
   })
 
   const { providers } = useProviders()
-  const language = useLanguage()
-  const hasLicense = useSettingsStore((s) => Boolean(s.licenseKey))
-  const isLoggedIn = useAuthInfoStore((s) => Boolean(s.accessToken && s.refreshToken))
-  const welcomeCardMode = useMemo(
-    () => getHomeWelcomeCardMode({ providerCount: providers.length, isLoggedIn, hasLicense }),
-    [providers.length, isLoggedIn, hasLicense]
-  )
+  const welcomeCardMode = useMemo(() => getHomeWelcomeCardMode({ providerCount: providers.length }), [providers.length])
 
   const selectedModel = useMemo(() => {
     if (session.settings?.provider && session.settings?.modelId) {
@@ -82,12 +71,8 @@ function Index() {
   }, [session.settings?.provider, session.settings?.modelId])
 
   const { copilots: myCopilots } = useMyCopilots()
-  const { copilots: remoteCopilots } = useRemoteCopilotsByCursor({ limit: 10 })
   const selectedCopilotId = useMemo(() => session?.copilotId, [session?.copilotId])
-  const selectedCopilot = useMemo(
-    () => myCopilots.find((c) => c.id === selectedCopilotId) || remoteCopilots.find((c) => c.id === selectedCopilotId),
-    [myCopilots, remoteCopilots, selectedCopilotId]
-  )
+  const selectedCopilot = useMemo(() => myCopilots.find((c) => c.id === selectedCopilotId), [myCopilots, selectedCopilotId])
   useEffect(() => {
     setSession((old) => ({
       ...old,
@@ -161,12 +146,6 @@ function Index() {
         copilotId: session.copilotId,
         settings: session.settings,
       })
-
-      if (session.copilotId) {
-        void remote
-          .recordCopilotUsage({ id: session.copilotId, action: 'create_session' })
-          .catch((error) => console.warn('[recordCopilotUsage] failed', error))
-      }
 
       // Transfer knowledge base from newSessionState to the actual session
       if (newSessionState.knowledgeBase) {
@@ -288,102 +267,6 @@ function Index() {
           </Stack>
         )}
 
-        {welcomeCardMode && (
-          <Box px="sm">
-            <Paper
-              radius="md"
-              shadow="none"
-              withBorder
-              py="md"
-              px="sm"
-              mb="md"
-              className={widthFull ? 'w-full' : 'w-full max-w-4xl mx-auto'}
-            >
-              <Stack gap="sm">
-                <Stack gap="xxs" align="center">
-                  <Text fw={600} className="text-center">
-                    {t('Welcome to Chatbox!')}
-                  </Text>
-
-                  <Text size="xs" c="chatbox-tertiary" className="text-center">
-                    {welcomeCardMode === 'no-license' ? t('No licenses found') : t('Login to start chatting with AI')}
-                  </Text>
-                </Stack>
-
-                <Flex gap="xs" justify="center" align="center" wrap="wrap">
-                  {welcomeCardMode === 'no-license' ? (
-                    <>
-                      <Button
-                        size="xs"
-                        variant="filled"
-                        h={32}
-                        miw={160}
-                        fw={600}
-                        flex="0 1 auto"
-                        onClick={() => {
-                          trackJkClickEvent(JK_EVENTS.FREE_LICENSE_CLAIM_CLICK, {
-                            pageName: JK_PAGE_NAMES.CHAT_PAGE,
-                          })
-                          platform.openLink(
-                            `https://chatboxai.app/redirect_app/claim_free_plan/${language}/?utm_source=app&utm_content=provider_cb_login_claim_free`
-                          )
-                        }}
-                      >
-                        {t('Claim Free Plan')}
-                      </Button>
-                      <Button
-                        size="xs"
-                        variant="subtle"
-                        c="chatbox-tertiary"
-                        h={32}
-                        fw={400}
-                        flex="0 1 auto"
-                        onClick={() => {
-                          platform.openLink(
-                            `https://chatboxai.app/redirect_app/view_more_plans/${language}/?utm_source=app&utm_content=provider_cb_login_more_plans`
-                          )
-                        }}
-                      >
-                        {t('View More Plans')}
-                      </Button>
-                    </>
-                  ) : (
-                    <>
-                      <Button
-                        size="xs"
-                        variant="filled"
-                        h={32}
-                        miw={160}
-                        fw={600}
-                        flex="0 1 auto"
-                        onClick={() => {
-                          trackJkClickEvent(JK_EVENTS.LOGIN_BUTTON_CLICK, {
-                            pageName: JK_PAGE_NAMES.CHAT_PAGE,
-                          })
-                          navigateToSettings('chatbox-ai')
-                        }}
-                      >
-                        {t('Login Chatbox AI')}
-                      </Button>
-                      <Button
-                        size="xs"
-                        variant="subtle"
-                        c="chatbox-tertiary"
-                        h={32}
-                        fw={400}
-                        flex="0 1 auto"
-                        onClick={() => navigateToSettings('provider')}
-                      >
-                        {t('Other options')}
-                      </Button>
-                    </>
-                  )}
-                </Flex>
-              </Stack>
-            </Paper>
-          </Box>
-        )}
-
         <Stack gap="sm">
           {session.copilotId ? (
             <Box px="md">
@@ -445,26 +328,7 @@ const CopilotPicker = ({ selectedId, onSelect }: { selectedId?: string; onSelect
   const isSmallScreen = useIsSmallScreen()
   const widthFull = useUIStore((s) => s.widthFull)
   const { copilots: myCopilots } = useMyCopilots()
-  const { copilots: remoteCopilots } = useRemoteCopilotsByCursor()
-
-  const copilots = useMemo(
-    () =>
-      myCopilots.length >= MAX_COPILOTS_TO_SHOW
-        ? myCopilots
-        : [
-            ...myCopilots,
-            ...(myCopilots.length && remoteCopilots.length ? [undefined] : []),
-            ...remoteCopilots
-              .filter((c) => !myCopilots.map((mc) => mc.id).includes(c.id))
-              .slice(0, MAX_COPILOTS_TO_SHOW - myCopilots.length - 1),
-          ],
-    [myCopilots, remoteCopilots]
-  )
-
-  const showMoreButton = useMemo(
-    () => copilots.length < myCopilots.length + remoteCopilots.length,
-    [copilots.length, myCopilots.length, remoteCopilots.length]
-  )
+  const copilots = useMemo(() => myCopilots.slice(0, MAX_COPILOTS_TO_SHOW), [myCopilots])
 
   const viewportRef = useRef<HTMLDivElement>(null)
   const [scrollPosition, onScrollPositionChange] = useState({ x: 0, y: 0 })
@@ -536,34 +400,18 @@ const CopilotPicker = ({ selectedId, onSelect }: { selectedId?: string; onSelect
           )}
           <Flex wrap="nowrap" gap="xs">
             <Space w="xs" />
-            {copilots.map((copilot) =>
-              copilot ? (
-                <CopilotItem
-                  key={copilot.id}
-                  name={copilot.name}
-                  avatar={copilot.avatar}
-                  picUrl={copilot.picUrl}
-                  selected={selectedId === copilot.id}
-                  onClick={() => {
-                    onSelect?.(copilot)
-                  }}
-                />
-              ) : (
-                <Divider key="divider" orientation="vertical" my="xs" mx="xxs" />
-              )
-            )}
-            {showMoreButton && (
+            {copilots.map((copilot) => (
               <CopilotItem
-                name={t('View All Copilots')}
-                noAvatar={true}
-                selected={false}
-                onClick={() =>
-                  router.navigate({
-                    to: '/copilots',
-                  })
-                }
+                key={copilot.id}
+                name={copilot.name}
+                avatar={copilot.avatar}
+                picUrl={copilot.picUrl}
+                selected={selectedId === copilot.id}
+                onClick={() => {
+                  onSelect?.(copilot)
+                }}
               />
-            )}
+            ))}
             <Space w="xs" />
           </Flex>
         </ScrollArea>

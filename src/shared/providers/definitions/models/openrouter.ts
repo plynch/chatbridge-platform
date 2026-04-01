@@ -36,8 +36,8 @@ export default class OpenRouter extends AbstractAISDKModel {
     return createOpenRouter({
       apiKey: this.options.apiKey,
       headers: {
-        'HTTP-Referer': 'https://chatboxai.app',
-        'X-Title': 'Chatbox AI',
+        'HTTP-Referer': 'https://chatbridge-platform-web-production.up.railway.app',
+        'X-Title': 'ChatBridge',
       },
     })
   }

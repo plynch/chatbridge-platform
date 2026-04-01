@@ -52,8 +52,8 @@ export default class CustomOpenAI extends AbstractAISDKModel {
       fetch: fetchFunction,
       headers: this.options.apiHost.includes('openrouter.ai')
         ? {
-            'HTTP-Referer': 'https://chatboxai.app',
-            'X-Title': 'Chatbox AI',
+            'HTTP-Referer': 'https://chatbridge-platform-web-production.up.railway.app',
+            'X-Title': 'ChatBridge',
           }
         : this.options.apiHost.includes('aihubmix.com')
           ? {
