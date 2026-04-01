@@ -248,8 +248,26 @@ export default function AppDock({ sessionId }: AppDockProps) {
           })}
         </div>
 
+        {activeManifest && activeSession && (
+          <div className="min-w-0 flex-1 text-xs text-[var(--mantine-color-dimmed)]">
+            <span className="font-medium text-[var(--mantine-color-text)]">{activeManifest.name}</span>
+            <span className="mx-2 text-[var(--mantine-color-gray-4)]">/</span>
+            <span className="truncate">{activeSession.latestSummary || activeManifest.description}</span>
+          </div>
+        )}
+
         <div className="ml-auto flex items-center gap-2 text-xs text-[var(--mantine-color-dimmed)]">
           {activeSession && <span>{getStatusLabel(activeSession.status)}</span>}
+          {conversation?.dockOpen && activeManifest && (
+            <button
+              type="button"
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--mantine-color-gray-3)] px-3 py-1 text-xs hover:text-[var(--mantine-color-text)]"
+              onClick={() => setIframeNonce((value) => value + 1)}
+            >
+              <IconReload size={14} />
+              Reload
+            </button>
+          )}
           <button
             type="button"
             className="inline-flex items-center gap-1 rounded-full border border-[var(--mantine-color-gray-3)] px-3 py-1 text-xs hover:text-[var(--mantine-color-text)]"
@@ -265,43 +283,15 @@ export default function AppDock({ sessionId }: AppDockProps) {
         <div className="border-t border-[var(--mantine-color-gray-3)] bg-[var(--mantine-color-default)]">
           {activeManifest && activeSession ? (
             <>
-              <div className="flex items-start justify-between gap-4 px-3 py-3">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 text-sm font-semibold">
-                    <span className="rounded-full bg-[var(--mantine-color-blue-0)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--mantine-color-blue-8)]">
-                      Active app
-                    </span>
-                    <span>{activeManifest.name}</span>
-                    {activeManifest.authType === 'external-authenticated' && (
-                      <span className="rounded-full bg-[var(--mantine-color-yellow-0)] px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-[var(--mantine-color-yellow-8)]">
-                        Auth
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-1 text-xs text-[var(--mantine-color-dimmed)]">{activeManifest.description}</p>
-                  {activeSession.latestSummary && (
-                    <p className="mt-2 text-xs text-[var(--mantine-color-text)]">Latest: {activeSession.latestSummary}</p>
-                  )}
-                </div>
-
-                <button
-                  type="button"
-                  className="inline-flex items-center gap-1 rounded-full border border-[var(--mantine-color-gray-3)] px-3 py-1 text-xs hover:text-[var(--mantine-color-text)]"
-                  onClick={() => setIframeNonce((value) => value + 1)}
-                >
-                  <IconReload size={14} />
-                  Reload
-                </button>
-              </div>
-
-              <div className="border-t border-[var(--mantine-color-gray-3)] px-3 py-2 text-[11px] text-[var(--mantine-color-dimmed)]">
+              <div className="border-b border-[var(--mantine-color-gray-3)] px-3 py-2 text-[11px] text-[var(--mantine-color-dimmed)]">
                 <div className="flex flex-wrap items-center gap-3">
-                  <span>Session: {activeSession.appSessionId.slice(0, 8)}</span>
                   <span>{activeManifest.tools.length} registered tool{activeManifest.tools.length === 1 ? '' : 's'}</span>
+                  <span>Session {activeSession.appSessionId.slice(0, 8)}</span>
+                  {activeManifest.authType === 'external-authenticated' && <span>Auth required</span>}
                   {activeSession.status === 'paused' && (
                     <span className="inline-flex items-center gap-1 text-[var(--mantine-color-orange-7)]">
                       <IconPlayerPause size={12} />
-                      Paused until resumed
+                      Paused
                     </span>
                   )}
                 </div>

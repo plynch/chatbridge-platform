@@ -11,6 +11,7 @@ import { ErrorBoundary } from '@/components/common/ErrorBoundary'
 import InputBox from '@/components/InputBox/InputBox'
 import Header from '@/components/layout/Header'
 import ThreadHistoryDrawer from '@/components/session/ThreadHistoryDrawer'
+import { useChatbridgeAppStore } from '@/stores/chatbridgeAppStore'
 import * as remote from '@/packages/remote'
 import { updateSession as updateSessionStore, useSession } from '@/stores/chatStore'
 import { lastUsedModelStore } from '@/stores/lastUsedModelStore'
@@ -27,8 +28,12 @@ function RouteComponent() {
   const { sessionId: currentSessionId } = Route.useParams()
   const navigate = useNavigate()
   const { session: currentSession, isFetching } = useSession(currentSessionId)
+  const appConversation = useChatbridgeAppStore((state) =>
+    currentSessionId ? state.conversations[currentSessionId] : undefined
+  )
   const setLastUsedChatModel = useStore(lastUsedModelStore, (state) => state.setChatModel)
   const setLastUsedPictureModel = useStore(lastUsedModelStore, (state) => state.setPictureModel)
+  const hasVisibleAppWorkspace = Boolean(appConversation?.dockOpen && appConversation?.activeAppId)
 
   const currentMessageList = useMemo(() => (currentSession ? getAllMessageList(currentSession) : []), [currentSession])
   const lastGeneratingMessage = useMemo(
@@ -172,9 +177,20 @@ function RouteComponent() {
 
       <AppDock sessionId={currentSession.id} />
 
-      <div className="min-h-0 flex-1">
+      <div
+        className={
+          hasVisibleAppWorkspace
+            ? 'h-[160px] min-h-[140px] flex-none border-t border-[var(--mantine-color-gray-3)] bg-[var(--mantine-color-body)]'
+            : 'min-h-0 flex-1'
+        }
+      >
         {/* MessageList 设置 key，确保每个 session 对应新的 MessageList 实例 */}
-        <MessageList ref={messageListRef} key={`message-list${currentSessionId}`} currentSession={currentSession} />
+        <MessageList
+          ref={messageListRef}
+          key={`message-list${currentSessionId}`}
+          currentSession={currentSession}
+          className="h-full"
+        />
       </div>
 
       <ErrorBoundary name="session-inputbox">
