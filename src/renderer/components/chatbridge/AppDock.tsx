@@ -70,6 +70,7 @@ export default function AppDock({ sessionId }: AppDockProps) {
     [conversation?.activeAppId]
   )
   const activeSession = activeManifest ? conversation?.appSessions[activeManifest.id] : undefined
+  const workspaceVisible = Boolean(conversation?.dockOpen && activeManifest && activeSession)
 
   const platformInitMessage = useMemo<ChatbridgePlatformInitMessage | null>(() => {
     if (!activeManifest || !activeSession) {
@@ -219,6 +220,76 @@ export default function AppDock({ sessionId }: AppDockProps) {
     }
   }, [conversation, pauseActiveApp, sessionId, setDockOpen])
 
+  const pillClassName = (isActive: boolean) =>
+    cn(
+      'rounded-full border px-3 py-1 text-xs transition-colors',
+      isActive
+        ? 'border-[var(--mantine-color-blue-5)] bg-[var(--mantine-color-blue-0)] text-[var(--mantine-color-blue-8)]'
+        : 'border-[var(--mantine-color-gray-3)] bg-transparent text-[var(--mantine-color-dimmed)] hover:text-[var(--mantine-color-text)]'
+    )
+
+  if (workspaceVisible && activeManifest && activeSession) {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col bg-[var(--mantine-color-body)]">
+        <div className="flex items-center gap-3 border-b border-[var(--mantine-color-gray-3)] px-3 py-2">
+          <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto">
+            <div className="flex items-center gap-2 pr-1 text-sm font-medium text-[var(--mantine-color-text)]">
+              <IconApps size={16} />
+              <span>Apps</span>
+            </div>
+
+            {approvedAppCatalog.map((app) => {
+              const isActive = conversation?.activeAppId === app.id
+              return (
+                <button key={app.id} type="button" className={pillClassName(isActive)} onClick={() => openSelectedApp(app.id)}>
+                  {app.name}
+                </button>
+              )
+            })}
+          </div>
+
+          <div className="hidden min-w-0 flex-1 items-center gap-2 text-xs text-[var(--mantine-color-dimmed)] md:flex">
+            <span className="font-medium text-[var(--mantine-color-text)]">{activeManifest.name}</span>
+            <span className="truncate">{activeSession.latestSummary || activeManifest.description}</span>
+          </div>
+
+          <div className="ml-auto flex items-center gap-2 text-xs text-[var(--mantine-color-dimmed)]">
+            <span>{getStatusLabel(activeSession.status)}</span>
+            <button
+              type="button"
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--mantine-color-gray-3)] px-3 py-1 text-xs hover:text-[var(--mantine-color-text)]"
+              onClick={() => setIframeNonce((value) => value + 1)}
+            >
+              <IconReload size={14} />
+              Reload
+            </button>
+            <button
+              type="button"
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--mantine-color-gray-3)] px-3 py-1 text-xs hover:text-[var(--mantine-color-text)]"
+              onClick={toggleDock}
+            >
+              <IconChevronDown size={14} />
+              Return to chat
+            </button>
+          </div>
+        </div>
+
+        <div className="min-h-0 flex-1 bg-[#f5efe3]">
+          <iframe
+            key={`${activeManifest.id}-${iframeNonce}`}
+            ref={iframeRef}
+            title={activeManifest.name}
+            src={buildAppUrl(activeManifest.entryUrl, sessionId, activeSession.appSessionId)}
+            className="h-full w-full bg-transparent"
+            sandbox="allow-scripts allow-forms allow-popups allow-same-origin"
+            allow="clipboard-read; clipboard-write"
+            onLoad={onLoadIframe}
+          />
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="border-b border-[var(--mantine-color-gray-3)] bg-[var(--mantine-color-body)]">
       <div className="flex flex-wrap items-center gap-2 px-3 py-2">
@@ -231,17 +302,7 @@ export default function AppDock({ sessionId }: AppDockProps) {
           {approvedAppCatalog.map((app) => {
             const isActive = conversation?.activeAppId === app.id
             return (
-              <button
-                key={app.id}
-                type="button"
-                className={cn(
-                  'rounded-full border px-3 py-1 text-xs transition-colors',
-                  isActive
-                    ? 'border-[var(--mantine-color-blue-5)] bg-[var(--mantine-color-blue-0)] text-[var(--mantine-color-blue-8)]'
-                    : 'border-[var(--mantine-color-gray-3)] bg-transparent text-[var(--mantine-color-dimmed)] hover:text-[var(--mantine-color-text)]'
-                )}
-                onClick={() => openSelectedApp(app.id)}
-              >
+              <button key={app.id} type="button" className={pillClassName(isActive)} onClick={() => openSelectedApp(app.id)}>
                 {app.name}
               </button>
             )
@@ -258,64 +319,29 @@ export default function AppDock({ sessionId }: AppDockProps) {
 
         <div className="ml-auto flex items-center gap-2 text-xs text-[var(--mantine-color-dimmed)]">
           {activeSession && <span>{getStatusLabel(activeSession.status)}</span>}
-          {conversation?.dockOpen && activeManifest && (
+          {activeSession?.status === 'paused' && (
+            <span className="inline-flex items-center gap-1 text-[var(--mantine-color-orange-7)]">
+              <IconPlayerPause size={12} />
+              Paused
+            </span>
+          )}
+          {conversation?.dockOpen && (
             <button
               type="button"
               className="inline-flex items-center gap-1 rounded-full border border-[var(--mantine-color-gray-3)] px-3 py-1 text-xs hover:text-[var(--mantine-color-text)]"
-              onClick={() => setIframeNonce((value) => value + 1)}
+              onClick={toggleDock}
             >
-              <IconReload size={14} />
-              Reload
+              <IconChevronDown size={14} />
+              Hide app
             </button>
           )}
-          <button
-            type="button"
-            className="inline-flex items-center gap-1 rounded-full border border-[var(--mantine-color-gray-3)] px-3 py-1 text-xs hover:text-[var(--mantine-color-text)]"
-            onClick={toggleDock}
-          >
-            {conversation?.dockOpen ? <IconChevronDown size={14} /> : <IconChevronUp size={14} />}
-            {conversation?.dockOpen ? 'Hide app' : 'Show app'}
-          </button>
         </div>
       </div>
 
-      {conversation?.dockOpen && (
-        <div className="border-t border-[var(--mantine-color-gray-3)] bg-[var(--mantine-color-default)]">
-          {activeManifest && activeSession ? (
-            <>
-              <div className="border-b border-[var(--mantine-color-gray-3)] px-3 py-2 text-[11px] text-[var(--mantine-color-dimmed)]">
-                <div className="flex flex-wrap items-center gap-3">
-                  <span>{activeManifest.tools.length} registered tool{activeManifest.tools.length === 1 ? '' : 's'}</span>
-                  <span>Session {activeSession.appSessionId.slice(0, 8)}</span>
-                  {activeManifest.authType === 'external-authenticated' && <span>Auth required</span>}
-                  {activeSession.status === 'paused' && (
-                    <span className="inline-flex items-center gap-1 text-[var(--mantine-color-orange-7)]">
-                      <IconPlayerPause size={12} />
-                      Paused
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <div className="border-t border-[var(--mantine-color-gray-3)] bg-[#faf8f3]" style={{ height: conversation.dockHeight }}>
-                <iframe
-                  key={`${activeManifest.id}-${iframeNonce}`}
-                  ref={iframeRef}
-                  title={activeManifest.name}
-                  src={buildAppUrl(activeManifest.entryUrl, sessionId, activeSession.appSessionId)}
-                  className="h-full w-full bg-white"
-                  sandbox="allow-scripts allow-forms allow-popups allow-same-origin"
-                  allow="clipboard-read; clipboard-write"
-                  onLoad={onLoadIframe}
-                />
-              </div>
-            </>
-          ) : (
-            <div className="flex items-center gap-2 px-4 py-6 text-sm text-[var(--mantine-color-dimmed)]">
-              <IconSparkles size={16} />
-              <span>Pick an approved app to open it in the dock.</span>
-            </div>
-          )}
+      {!conversation?.dockOpen && !activeSession && (
+        <div className="flex items-center gap-2 px-4 py-4 text-sm text-[var(--mantine-color-dimmed)]">
+          <IconSparkles size={16} />
+          <span>Pick an approved app to open it in the workspace.</span>
         </div>
       )}
     </div>

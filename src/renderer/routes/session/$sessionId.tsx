@@ -18,6 +18,7 @@ import { lastUsedModelStore } from '@/stores/lastUsedModelStore'
 import * as scrollActions from '@/stores/scrollActions'
 import { modifyMessage, removeCurrentThread, startNewThread, submitNewUserMessage } from '@/stores/sessionActions'
 import { getAllMessageList } from '@/stores/sessionHelpers'
+import { useUIStore } from '@/stores/uiStore'
 
 export const Route = createFileRoute('/session/$sessionId')({
   component: RouteComponent,
@@ -33,6 +34,8 @@ function RouteComponent() {
   )
   const setLastUsedChatModel = useStore(lastUsedModelStore, (state) => state.setChatModel)
   const setLastUsedPictureModel = useStore(lastUsedModelStore, (state) => state.setPictureModel)
+  const showSidebar = useUIStore((state) => state.showSidebar)
+  const setShowSidebar = useUIStore((state) => state.setShowSidebar)
   const hasVisibleAppWorkspace = Boolean(appConversation?.dockOpen && appConversation?.activeAppId)
 
   const currentMessageList = useMemo(() => (currentSession ? getAllMessageList(currentSession) : []), [currentSession])
@@ -42,6 +45,7 @@ function RouteComponent() {
   )
 
   const messageListRef = useRef<MessageListRef>(null)
+  const sidebarVisibilityBeforeAppRef = useRef<boolean | null>(null)
 
   const goHome = useCallback(() => {
     navigate({ to: '/', replace: true })
@@ -52,6 +56,23 @@ function RouteComponent() {
       scrollActions.scrollToBottom('auto') // 每次启动时自动滚动到底部
     }, 200)
   }, [])
+
+  useEffect(() => {
+    if (hasVisibleAppWorkspace) {
+      if (sidebarVisibilityBeforeAppRef.current === null) {
+        sidebarVisibilityBeforeAppRef.current = showSidebar
+      }
+      if (showSidebar) {
+        setShowSidebar(false)
+      }
+      return
+    }
+
+    if (sidebarVisibilityBeforeAppRef.current !== null) {
+      setShowSidebar(sidebarVisibilityBeforeAppRef.current)
+      sidebarVisibilityBeforeAppRef.current = null
+    }
+  }, [hasVisibleAppWorkspace, setShowSidebar, showSidebar])
 
   // currentSession变化时（包括session settings变化），存下当前的settings作为新Session的默认值
   useEffect(() => {
@@ -173,7 +194,7 @@ function RouteComponent() {
 
   return currentSession ? (
     <div className="flex h-full min-h-0 flex-col">
-      <Header session={currentSession} />
+      {!hasVisibleAppWorkspace && <Header session={currentSession} />}
 
       <AppDock sessionId={currentSession.id} />
 
@@ -195,6 +216,7 @@ function RouteComponent() {
           sessionId={currentSession.id}
           sessionType={currentSession.type}
           model={model}
+          fullWidth={hasVisibleAppWorkspace}
           onStartNewThread={onStartNewThread}
           onRollbackThread={onRollbackThread}
           onSelectModel={onSelectModel}
