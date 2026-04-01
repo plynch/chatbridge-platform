@@ -1,0 +1,421 @@
+import type {
+  ChatbridgeAppCompletePayload,
+  ChatbridgeAppSessionStatus,
+  ChatbridgeAppStateUpdatePayload,
+  ChatbridgeApprovedAppManifest,
+  ChatbridgeToolInvocation,
+} from '@shared/chatbridge/contract'
+import { v4 as uuidv4 } from 'uuid'
+import { createStore, useStore } from 'zustand'
+import { combine, persist } from 'zustand/middleware'
+import { safeStorage } from './safeStorage'
+
+type PersistedAppSession = {
+  appId: string
+  appSessionId: string
+  status: ChatbridgeAppSessionStatus
+  pendingToolInvocation?: ChatbridgeToolInvocation
+  lastDeliveredInvocationId?: string
+  latestSummary?: string
+  latestState?: Record<string, unknown>
+  lastCompletion?: ChatbridgeAppCompletePayload & { completedAt: number }
+  lastError?: string
+  updatedAt: number
+}
+
+type ConversationDockState = {
+  activeAppId: string | null
+  dockOpen: boolean
+  dockHeight: number
+  recentAppIds: string[]
+  appSessions: Record<string, PersistedAppSession>
+}
+
+const DEFAULT_DOCK_HEIGHT = 340
+const MIN_DOCK_HEIGHT = 240
+const MAX_DOCK_HEIGHT = 520
+
+function createConversationState(): ConversationDockState {
+  return {
+    activeAppId: null,
+    dockOpen: false,
+    dockHeight: DEFAULT_DOCK_HEIGHT,
+    recentAppIds: [],
+    appSessions: {},
+  }
+}
+
+function clampDockHeight(height: number) {
+  return Math.min(MAX_DOCK_HEIGHT, Math.max(MIN_DOCK_HEIGHT, Math.round(height)))
+}
+
+function updateRecentApps(recentAppIds: string[], appId: string) {
+  return [appId, ...recentAppIds.filter((id) => id !== appId)].slice(0, 5)
+}
+
+export const chatbridgeAppStore = createStore(
+  persist(
+    combine(
+      {
+        conversations: {} as Record<string, ConversationDockState>,
+      },
+      (set, get) => ({
+        ensureConversation: (chatSessionId: string) => {
+          if (get().conversations[chatSessionId]) {
+            return
+          }
+          set((state) => ({
+            conversations: {
+              ...state.conversations,
+              [chatSessionId]: createConversationState(),
+            },
+          }))
+        },
+
+        openApp: (chatSessionId: string, manifest: ChatbridgeApprovedAppManifest) => {
+          set((state) => {
+            const conversation = state.conversations[chatSessionId] || createConversationState()
+            const existingSession = conversation.appSessions[manifest.id]
+            const nextSession: PersistedAppSession = existingSession || {
+              appId: manifest.id,
+              appSessionId: uuidv4(),
+              status: 'idle',
+              updatedAt: Date.now(),
+            }
+
+            return {
+              conversations: {
+                ...state.conversations,
+                [chatSessionId]: {
+                  ...conversation,
+                  activeAppId: manifest.id,
+                  dockOpen: true,
+                  dockHeight: clampDockHeight(conversation.dockHeight || manifest.suggestedDockHeight),
+                  recentAppIds: updateRecentApps(conversation.recentAppIds, manifest.id),
+                  appSessions: {
+                    ...conversation.appSessions,
+                    [manifest.id]: {
+                      ...nextSession,
+                      status: nextSession.status === 'complete' ? 'paused' : nextSession.status,
+                      updatedAt: Date.now(),
+                    },
+                  },
+                },
+              },
+            }
+          })
+        },
+
+        invokeTool: (
+          chatSessionId: string,
+          manifest: ChatbridgeApprovedAppManifest,
+          toolName: string,
+          args: Record<string, unknown>
+        ) => {
+          let invokedSession: PersistedAppSession | null = null
+
+          set((state) => {
+            const conversation = state.conversations[chatSessionId] || createConversationState()
+            const existingSession = conversation.appSessions[manifest.id]
+            const nextSession: PersistedAppSession = {
+              ...(existingSession || {
+                appId: manifest.id,
+                appSessionId: uuidv4(),
+                status: 'idle' as const,
+              }),
+              pendingToolInvocation: {
+                invocationId: uuidv4(),
+                toolName,
+                args,
+                invokedAt: Date.now(),
+              },
+              lastDeliveredInvocationId: undefined,
+              status: 'active',
+              updatedAt: Date.now(),
+            }
+            invokedSession = nextSession
+
+            return {
+              conversations: {
+                ...state.conversations,
+                [chatSessionId]: {
+                  ...conversation,
+                  activeAppId: manifest.id,
+                  dockOpen: true,
+                  dockHeight: clampDockHeight(conversation.dockHeight || manifest.suggestedDockHeight),
+                  recentAppIds: updateRecentApps(conversation.recentAppIds, manifest.id),
+                  appSessions: {
+                    ...conversation.appSessions,
+                    [manifest.id]: nextSession,
+                  },
+                },
+              },
+            }
+          })
+
+          return invokedSession
+        },
+
+        setDockOpen: (chatSessionId: string, dockOpen: boolean) => {
+          set((state) => {
+            const conversation = state.conversations[chatSessionId] || createConversationState()
+            const activeAppId = conversation.activeAppId
+            const activeSession = activeAppId ? conversation.appSessions[activeAppId] : undefined
+
+            return {
+              conversations: {
+                ...state.conversations,
+                [chatSessionId]: {
+                  ...conversation,
+                  dockOpen,
+                  appSessions:
+                    activeAppId && activeSession && !dockOpen
+                      ? {
+                          ...conversation.appSessions,
+                          [activeAppId]: {
+                            ...activeSession,
+                            status:
+                              activeSession.status === 'ready' || activeSession.status === 'active'
+                                ? 'paused'
+                                : activeSession.status,
+                            updatedAt: Date.now(),
+                          },
+                        }
+                      : conversation.appSessions,
+                },
+              },
+            }
+          })
+        },
+
+        setDockHeight: (chatSessionId: string, dockHeight: number) => {
+          set((state) => {
+            const conversation = state.conversations[chatSessionId] || createConversationState()
+            return {
+              conversations: {
+                ...state.conversations,
+                [chatSessionId]: {
+                  ...conversation,
+                  dockHeight: clampDockHeight(dockHeight),
+                },
+              },
+            }
+          })
+        },
+
+        pauseActiveApp: (chatSessionId: string) => {
+          set((state) => {
+            const conversation = state.conversations[chatSessionId]
+            if (!conversation?.activeAppId) {
+              return state
+            }
+
+            const activeSession = conversation.appSessions[conversation.activeAppId]
+            if (!activeSession) {
+              return state
+            }
+
+            return {
+              conversations: {
+                ...state.conversations,
+                [chatSessionId]: {
+                  ...conversation,
+                  appSessions: {
+                    ...conversation.appSessions,
+                    [conversation.activeAppId]: {
+                      ...activeSession,
+                      status:
+                        activeSession.status === 'ready' || activeSession.status === 'active'
+                          ? 'paused'
+                          : activeSession.status,
+                      updatedAt: Date.now(),
+                    },
+                  },
+                },
+              },
+            }
+          })
+        },
+
+        markInvocationDelivered: (chatSessionId: string, appId: string, invocationId: string) => {
+          set((state) => {
+            const conversation = state.conversations[chatSessionId]
+            const session = conversation?.appSessions[appId]
+            if (!conversation || !session) {
+              return state
+            }
+
+            return {
+              conversations: {
+                ...state.conversations,
+                [chatSessionId]: {
+                  ...conversation,
+                  appSessions: {
+                    ...conversation.appSessions,
+                    [appId]: {
+                      ...session,
+                      lastDeliveredInvocationId: invocationId,
+                      updatedAt: Date.now(),
+                    },
+                  },
+                },
+              },
+            }
+          })
+        },
+
+        clearPendingInvocation: (chatSessionId: string, appId: string) => {
+          set((state) => {
+            const conversation = state.conversations[chatSessionId]
+            const session = conversation?.appSessions[appId]
+            if (!conversation || !session) {
+              return state
+            }
+
+            return {
+              conversations: {
+                ...state.conversations,
+                [chatSessionId]: {
+                  ...conversation,
+                  appSessions: {
+                    ...conversation.appSessions,
+                    [appId]: {
+                      ...session,
+                      pendingToolInvocation: undefined,
+                      updatedAt: Date.now(),
+                    },
+                  },
+                },
+              },
+            }
+          })
+        },
+
+        markReady: (chatSessionId: string, appId: string, summary?: string) => {
+          set((state) => {
+            const conversation = state.conversations[chatSessionId]
+            const session = conversation?.appSessions[appId]
+            if (!conversation || !session) {
+              return state
+            }
+            return {
+              conversations: {
+                ...state.conversations,
+                [chatSessionId]: {
+                  ...conversation,
+                  appSessions: {
+                    ...conversation.appSessions,
+                    [appId]: {
+                      ...session,
+                      status: 'ready',
+                      latestSummary: summary || session.latestSummary,
+                      updatedAt: Date.now(),
+                    },
+                  },
+                },
+              },
+            }
+          })
+        },
+
+        updateState: (chatSessionId: string, appId: string, payload: ChatbridgeAppStateUpdatePayload) => {
+          set((state) => {
+            const conversation = state.conversations[chatSessionId]
+            const session = conversation?.appSessions[appId]
+            if (!conversation || !session) {
+              return state
+            }
+            return {
+              conversations: {
+                ...state.conversations,
+                [chatSessionId]: {
+                  ...conversation,
+                  appSessions: {
+                    ...conversation.appSessions,
+                    [appId]: {
+                      ...session,
+                      status: 'active',
+                      pendingToolInvocation: undefined,
+                      latestSummary: payload.summary || session.latestSummary,
+                      latestState: payload.state || session.latestState,
+                      updatedAt: Date.now(),
+                    },
+                  },
+                },
+              },
+            }
+          })
+        },
+
+        completeApp: (chatSessionId: string, appId: string, payload: ChatbridgeAppCompletePayload) => {
+          set((state) => {
+            const conversation = state.conversations[chatSessionId]
+            const session = conversation?.appSessions[appId]
+            if (!conversation || !session) {
+              return state
+            }
+            return {
+              conversations: {
+                ...state.conversations,
+                [chatSessionId]: {
+                  ...conversation,
+                  appSessions: {
+                    ...conversation.appSessions,
+                    [appId]: {
+                      ...session,
+                      status: 'complete',
+                      pendingToolInvocation: undefined,
+                      latestSummary: payload.summary,
+                      lastCompletion: {
+                        ...payload,
+                        completedAt: Date.now(),
+                      },
+                      updatedAt: Date.now(),
+                    },
+                  },
+                },
+              },
+            }
+          })
+        },
+
+        markError: (chatSessionId: string, appId: string, message: string) => {
+          set((state) => {
+            const conversation = state.conversations[chatSessionId]
+            const session = conversation?.appSessions[appId]
+            if (!conversation || !session) {
+              return state
+            }
+            return {
+              conversations: {
+                ...state.conversations,
+                [chatSessionId]: {
+                  ...conversation,
+                  appSessions: {
+                    ...conversation.appSessions,
+                    [appId]: {
+                      ...session,
+                      status: 'error',
+                      pendingToolInvocation: undefined,
+                      lastError: message,
+                      updatedAt: Date.now(),
+                    },
+                  },
+                },
+              },
+            }
+          })
+        },
+      })
+    ),
+    {
+      name: 'chatbridge-app-store',
+      version: 0,
+      storage: safeStorage,
+    }
+  )
+)
+
+export function useChatbridgeAppStore<U>(selector: Parameters<typeof useStore<typeof chatbridgeAppStore, U>>[1]) {
+  return useStore<typeof chatbridgeAppStore, U>(chatbridgeAppStore, selector)
+}

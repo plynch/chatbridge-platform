@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useStore } from 'zustand'
 import MessageList, { type MessageListRef } from '@/components/chat/MessageList'
+import AppDock from '@/components/chatbridge/AppDock'
 import { ErrorBoundary } from '@/components/common/ErrorBoundary'
 import InputBox from '@/components/InputBox/InputBox'
 import Header from '@/components/layout/Header'
@@ -173,6 +174,8 @@ function RouteComponent() {
       <MessageList ref={messageListRef} key={`message-list${currentSessionId}`} currentSession={currentSession} />
 
       {/* <ScrollButtons /> */}
+      <AppDock sessionId={currentSession.id} />
+
       <ErrorBoundary name="session-inputbox">
         <InputBox
           key={`input-box${currentSession.id}`}

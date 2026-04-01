@@ -33,6 +33,7 @@ import {
   knowledgeBaseSearchByPromptEngineering,
   searchByPromptEngineering,
 } from './tools'
+import { getChatbridgeToolSet } from './toolsets/chatbridge'
 import fileToolSet from './toolsets/file'
 import { getToolSet } from './toolsets/knowledge-base'
 import websearchToolSet, { parseLinkTool, webSearchTool } from './toolsets/web-search'
@@ -156,6 +157,7 @@ export async function streamText(
 
   // 1. inject system prompt for tool use
   let toolSetInstructions = ''
+  const chatbridgeToolSet = sessionId && model.isSupportToolUse() ? getChatbridgeToolSet(sessionId) : null
   // 预加载知识库工具集（异步获取文件列表）
   let kbToolSet = null
   if (knowledgeBase) {
@@ -173,6 +175,9 @@ export async function streamText(
   }
   if (webBrowsing && !webNotSupported) {
     toolSetInstructions += websearchToolSet.description
+  }
+  if (chatbridgeToolSet) {
+    toolSetInstructions += chatbridgeToolSet.description
   }
 
   params.messages = injectModelSystemPrompt(
@@ -313,6 +318,12 @@ export async function streamText(
       tools = {
         ...tools,
         ...fileToolSet.tools,
+      }
+    }
+    if (chatbridgeToolSet) {
+      tools = {
+        ...tools,
+        ...chatbridgeToolSet.tools,
       }
     }
 

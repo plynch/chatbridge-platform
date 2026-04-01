@@ -1,6 +1,13 @@
 import { v4 as uuidv4 } from 'uuid'
 import { type Config, ModelProviderEnum, type SessionSettings, type Settings, Theme } from './types'
 
+function getManagedOpenAIHost() {
+  if (typeof window !== 'undefined' && window.location?.origin) {
+    return `${window.location.origin}/api/openai`
+  }
+  return process.env.CHATBRIDGE_PUBLIC_API_HOST || 'https://api.openai.com'
+}
+
 export function settings(): Settings {
   return {
     // aiProvider: ModelProviderEnum.OpenAI,
@@ -141,6 +148,12 @@ export function settings(): Settings {
       servers: [],
       enabledBuiltinServers: [],
     },
+    providers: {
+      [ModelProviderEnum.OpenAI]: {
+        apiHost: getManagedOpenAIHost(),
+        apiKey: 'platform-managed',
+      },
+    },
     skills: {
       enabledSkillNames: [],
       translationEnabled: true,
@@ -158,8 +171,8 @@ export function getDefaultPrompt() {
 
 export function chatSessionSettings(): SessionSettings {
   return {
-    provider: ModelProviderEnum.ChatboxAI,
-    modelId: 'chatboxai-4',
+    provider: ModelProviderEnum.OpenAI,
+    modelId: 'gpt-4o-mini',
     maxContextMessageCount: Number.MAX_SAFE_INTEGER,
   }
 }

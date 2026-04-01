@@ -1,0 +1,78 @@
+import { tool } from 'ai'
+import z from 'zod'
+import { getApprovedAppManifest } from '@/features/chatbridge/approvedCatalog'
+import { chatbridgeAppStore } from '@/stores/chatbridgeAppStore'
+
+const toolSetDescription = `
+Use these tools to open approved educational apps inside ChatBridge when the task needs an interactive UI.
+
+- Prefer an app tool when the user needs to play, practice, or work through something visually.
+- App tools open an app in the dock and return an app session handle.
+- The app will continue working in the dock and report completion back to the conversation later.
+`
+
+function schemaFromParameterDefinition(definition: Record<string, unknown> | undefined) {
+  const properties = (definition?.properties as Record<string, Record<string, unknown>> | undefined) || {}
+  const shape: Record<string, z.ZodTypeAny> = {}
+
+  for (const [key, value] of Object.entries(properties)) {
+    if (Array.isArray(value.enum) && value.enum.every((item) => typeof item === 'string')) {
+      const enumValues = value.enum as [string, ...string[]]
+      shape[key] = z.enum(enumValues).optional()
+      continue
+    }
+
+    switch (value.type) {
+      case 'number':
+      case 'integer':
+        shape[key] = z.number().optional()
+        break
+      case 'boolean':
+        shape[key] = z.boolean().optional()
+        break
+      case 'string':
+      default:
+        shape[key] = z.string().optional()
+        break
+    }
+  }
+
+  return z.object(shape)
+}
+
+export function getChatbridgeToolSet(sessionId: string) {
+  const manifest = getApprovedAppManifest('chess')
+  if (!manifest) {
+    return { description: '', tools: {} }
+  }
+
+  const tools = Object.fromEntries(
+    manifest.tools.map((toolSchema) => [
+      toolSchema.name,
+      tool({
+        description: `${toolSchema.description} Opens ${manifest.name} in the ChatBridge dock.`,
+        inputSchema: schemaFromParameterDefinition(toolSchema.parameters),
+        execute: async (input: Record<string, unknown>) => {
+          const invokedSession = chatbridgeAppStore
+            .getState()
+            .invokeTool(sessionId, manifest, toolSchema.name, input)
+
+          return {
+            appId: manifest.id,
+            appName: manifest.name,
+            appSessionId: invokedSession?.appSessionId,
+            status: 'opened',
+            toolName: toolSchema.name,
+          }
+        },
+      }),
+    ])
+  )
+
+  return {
+    description: `${toolSetDescription}\n## ${manifest.name}\n${manifest.tools
+      .map((toolSchema) => `- ${toolSchema.name}: ${toolSchema.description}`)
+      .join('\n')}\n`,
+    tools,
+  }
+}
