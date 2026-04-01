@@ -12,7 +12,9 @@ const port = Number.parseInt(process.env.PORT || '3000', 10)
 
 await loadLocalEnv()
 
-const openRouterBaseUrl = (process.env.OPENROUTER_BASE_URL || 'https://openrouter.ai/api').replace(/\/$/, '')
+const openRouterBaseUrl = normalizeOpenRouterBaseUrl(
+  (process.env.OPENROUTER_BASE_URL || 'https://openrouter.ai/api/v1').replace(/\/$/, ''),
+)
 const openRouterKey = process.env.OPENROUTER_API_KEY || ''
 const openRouterSiteName = process.env.OPENROUTER_SITE_NAME || 'ChatBridge'
 
@@ -63,6 +65,18 @@ function sendJson(res, statusCode, payload) {
     'Cache-Control': 'no-store',
   })
   res.end(body)
+}
+
+function normalizeOpenRouterBaseUrl(value) {
+  if (value === 'https://openrouter.ai') {
+    return 'https://openrouter.ai/api/v1'
+  }
+
+  if (value === 'https://openrouter.ai/api') {
+    return 'https://openrouter.ai/api/v1'
+  }
+
+  return value
 }
 
 function stripLeadingSlash(value) {
