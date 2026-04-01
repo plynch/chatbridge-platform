@@ -91,9 +91,21 @@ export default function AppDock({ sessionId }: AppDockProps) {
   const postToActiveApp = useCallback(
     (message: ChatbridgePlatformToAppMessage) => {
       if (!activeManifest || !iframeRef.current?.contentWindow) {
-        return
+        return false
       }
+
+      try {
+        const frameOrigin = iframeRef.current.contentWindow.location.origin
+        if (frameOrigin !== activeManifest.origin) {
+          return false
+        }
+      } catch {
+        // Cross-origin access throws once the app iframe is actually loaded.
+        // In that state, it is safe to post to the known app origin.
+      }
+
       iframeRef.current.contentWindow.postMessage(message, activeManifest.origin)
+      return true
     },
     [activeManifest]
   )
@@ -152,14 +164,16 @@ export default function AppDock({ sessionId }: AppDockProps) {
       activeSession.lastDeliveredInvocationId !== activeSession.pendingToolInvocation.invocationId
     ) {
       window.setTimeout(() => {
-        postToActiveApp({
+        const delivered = postToActiveApp({
           type: 'tool.invoke',
           payload: activeSession.pendingToolInvocation!,
         })
-        markInvocationDelivered(sessionId, activeManifest.id, activeSession.pendingToolInvocation!.invocationId)
+        if (delivered) {
+          markInvocationDelivered(sessionId, activeManifest.id, activeSession.pendingToolInvocation!.invocationId)
+        }
       }, 50)
     }
-  }, [platformInitMessage, postToActiveApp])
+  }, [activeManifest, activeSession, markInvocationDelivered, platformInitMessage, postToActiveApp, sessionId])
 
   useEffect(() => {
     if (
@@ -173,11 +187,13 @@ export default function AppDock({ sessionId }: AppDockProps) {
       return
     }
 
-    postToActiveApp({
+    const delivered = postToActiveApp({
       type: 'tool.invoke',
       payload: activeSession.pendingToolInvocation,
     })
-    markInvocationDelivered(sessionId, activeManifest.id, activeSession.pendingToolInvocation.invocationId)
+    if (delivered) {
+      markInvocationDelivered(sessionId, activeManifest.id, activeSession.pendingToolInvocation.invocationId)
+    }
   }, [activeManifest, activeSession, markInvocationDelivered, postToActiveApp, sessionId])
 
   const openSelectedApp = useCallback(
