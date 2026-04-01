@@ -168,6 +168,14 @@ export function settings(): Settings {
         ],
       },
     },
+    defaultChatModel: {
+      provider: ModelProviderEnum.OpenAI,
+      model: 'openai/gpt-4o-mini',
+    },
+    threadNamingModel: {
+      provider: ModelProviderEnum.OpenAI,
+      model: 'openai/gpt-4o-mini',
+    },
     skills: {
       enabledSkillNames: [],
       translationEnabled: true,
