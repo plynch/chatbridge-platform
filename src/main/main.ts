@@ -15,8 +15,6 @@ import log from 'electron-log/main'
 import { autoUpdater } from 'electron-updater'
 import os from 'os'
 import path from 'path'
-// @ts-expect-error - source-map-support doesn't have type definitions
-import * as sourceMapSupport from 'source-map-support'
 import type { ShortcutSetting } from 'src/shared/types'
 import * as analystic from './analystic-node'
 import { AppUpdater } from './app-updater'
@@ -37,6 +35,20 @@ import {
   store,
 } from './store-node'
 import * as windowState from './window_state'
+
+type SourceMapSupportModule = {
+  install: () => void
+}
+
+function loadSourceMapSupport(): SourceMapSupportModule | null {
+  try {
+    // Avoid a hard dependency during web builds, where this module is never used.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    return require('source-map-support') as SourceMapSupportModule
+  } catch {
+    return null
+  }
+}
 
 const knowledgeBaseInitPromise = import('./knowledge-base/index.js')
   .then((mod) => mod.getInitPromise())
@@ -216,7 +228,7 @@ function destroyTray() {
 // --------- 开发模式 ---------
 
 if (process.env.NODE_ENV === 'production') {
-  sourceMapSupport.install()
+  loadSourceMapSupport()?.install()
 }
 
 const isDebug = process.env.NODE_ENV === 'development' || process.env.DEBUG_PROD === 'true'
