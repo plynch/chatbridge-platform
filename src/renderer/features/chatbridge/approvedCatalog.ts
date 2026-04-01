@@ -4,16 +4,45 @@ export type ApprovedAppCatalogEntry = ChatbridgeApprovedAppManifest & {
   toolDiscoveryEnabled: boolean
 }
 
-export const approvedAppCatalog: ApprovedAppCatalogEntry[] = [
+type AppRuntimeCatalogEntry = Omit<ApprovedAppCatalogEntry, 'entryUrl' | 'origin' | 'allowedOrigins' | 'toolDiscoveryEnabled'> & {
+  localUrl: string
+  productionUrl?: string
+  toolDiscoveryEnabled?: boolean
+}
+
+function isLocalRuntime() {
+  if (typeof window === 'undefined') {
+    return false
+  }
+  return window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+}
+
+function toApprovedEntry(entry: AppRuntimeCatalogEntry): ApprovedAppCatalogEntry | null {
+  const entryUrl = isLocalRuntime() ? entry.localUrl : entry.productionUrl
+  if (!entryUrl) {
+    return null
+  }
+
+  const origin = new URL(entryUrl).origin
+
+  return {
+    ...entry,
+    entryUrl,
+    origin,
+    allowedOrigins: [origin],
+    toolDiscoveryEnabled: entry.toolDiscoveryEnabled ?? false,
+  }
+}
+
+const runtimeCatalog: AppRuntimeCatalogEntry[] = [
   {
     id: 'chess',
     name: 'Chess',
     description: 'Play a game, analyze a position, and hand results back to chat.',
     version: '0.1.0',
     authType: 'internal',
-    entryUrl: 'http://localhost:3201',
-    origin: 'http://localhost:3201',
-    allowedOrigins: ['http://localhost:3201'],
+    localUrl: 'http://localhost:3201',
+    productionUrl: 'https://chatbridge-plugin-chess-staging-production.up.railway.app',
     suggestedDockHeight: 360,
     toolDiscoveryEnabled: true,
     tools: [
@@ -37,9 +66,7 @@ export const approvedAppCatalog: ApprovedAppCatalogEntry[] = [
     description: 'Practice science vocabulary and create study reminders.',
     version: '0.1.0',
     authType: 'external-authenticated',
-    entryUrl: 'http://localhost:3202',
-    origin: 'http://localhost:3202',
-    allowedOrigins: ['http://localhost:3202'],
+    localUrl: 'http://localhost:3202',
     suggestedDockHeight: 340,
     toolDiscoveryEnabled: false,
     tools: [
@@ -61,9 +88,7 @@ export const approvedAppCatalog: ApprovedAppCatalogEntry[] = [
     description: 'Launch a fast-paced math challenge and report the result back to chat.',
     version: '0.1.0',
     authType: 'internal',
-    entryUrl: 'http://localhost:3203',
-    origin: 'http://localhost:3203',
-    allowedOrigins: ['http://localhost:3203'],
+    localUrl: 'http://localhost:3203',
     suggestedDockHeight: 340,
     toolDiscoveryEnabled: false,
     tools: [
@@ -81,6 +106,10 @@ export const approvedAppCatalog: ApprovedAppCatalogEntry[] = [
     ],
   },
 ]
+
+export const approvedAppCatalog: ApprovedAppCatalogEntry[] = runtimeCatalog
+  .map(toApprovedEntry)
+  .filter((entry): entry is ApprovedAppCatalogEntry => Boolean(entry))
 
 export function getApprovedAppManifest(appId: string) {
   return approvedAppCatalog.find((app) => app.id === appId)
