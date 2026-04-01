@@ -180,7 +180,7 @@ function RouteComponent() {
       <div
         className={
           hasVisibleAppWorkspace
-            ? 'h-[160px] min-h-[140px] flex-none border-t border-[var(--mantine-color-gray-3)] bg-[var(--mantine-color-body)]'
+            ? 'h-[120px] min-h-[110px] flex-none border-t border-[var(--mantine-color-gray-3)] bg-[var(--mantine-color-body)]'
             : 'min-h-0 flex-1'
         }
       >
