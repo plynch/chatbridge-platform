@@ -11,6 +11,22 @@ export async function initData() {
   await initSessionsIfNeeded()
 }
 
+export function buildStarterSession(lang: string): Session {
+  return {
+    id: lang.startsWith('zh') ? 'chatbridge-starter-session-zh' : 'chatbridge-starter-session-en',
+    name: lang.startsWith('zh') ? '新对话' : 'New Chat',
+    type: 'chat',
+    messages: [
+      {
+        id: lang.startsWith('zh') ? 'chatbridge-starter-message-zh' : 'chatbridge-starter-message-en',
+        role: 'system' as const,
+        content: 'You are a helpful assistant.',
+      },
+    ].map(migrateMessage),
+    starred: true,
+  }
+}
+
 async function initSessionsIfNeeded() {
   // 已经做过 migration，只需要检查是否存在 sessionList
   const sessionList = await chatStore.listSessionsMeta()
@@ -27,20 +43,7 @@ async function initSessionsIfNeeded() {
 
 async function initPresetSessions() {
   const lang = await platform.getLocale().catch((e) => 'en')
-
-  const starterSession: Session = {
-    id: lang.startsWith('zh') ? 'chatbridge-starter-session-zh' : 'chatbridge-starter-session-en',
-    name: lang.startsWith('zh') ? '新对话' : 'New Chat',
-    type: 'chat',
-    messages: [
-      {
-        id: lang.startsWith('zh') ? 'chatbridge-starter-message-zh' : 'chatbridge-starter-message-en',
-        role: 'system' as const,
-        content: 'You are a helpful assistant.',
-      },
-    ].map(migrateMessage),
-    starred: true,
-  }
+  const starterSession = buildStarterSession(lang)
 
   const defaultSessions =
     platform.type === 'web' ? [starterSession] : lang.startsWith('zh') ? defaultSessionsForCN : defaultSessionsForEN

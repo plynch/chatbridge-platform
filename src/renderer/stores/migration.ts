@@ -27,7 +27,7 @@ import platform from '@/platform'
 import type { Storage } from '@/platform/interfaces'
 import { getOldVersionStorages } from '@/platform/storages'
 import WebPlatform from '@/platform/web_platform'
-import { initData } from '@/setup/init_data'
+import { buildStarterSession, initData } from '@/setup/init_data'
 import storage, { StorageKey } from '@/storage'
 import { StorageKeyGenerator } from '@/storage/StoreStorage'
 import * as defaults from '../../shared/defaults'
@@ -44,6 +44,7 @@ export async function migrate() {
       getData: storage.getItem.bind(storage),
       setData: storage.setItemNow.bind(storage),
       setAll: storage.setAll.bind(storage),
+      removeData: storage.removeItem.bind(storage),
       setBlob: storage.setBlob.bind(storage),
     },
     true
@@ -54,10 +55,11 @@ type MigrateStore = {
   getData: <T>(key: StorageKey | string, defaultValue: T) => Promise<T>
   setData: <T>(key: StorageKey | string, value: T) => Promise<void>
   setAll: (data: { [key: string]: unknown }) => Promise<void>
+  removeData?: (key: string) => Promise<void>
   setBlob?: (key: string, value: string) => Promise<void>
 }
 
-export const CurrentVersion = 14
+export const CurrentVersion = 15
 
 async function doMigrateStorage(oldStorage: Storage) {
   // 找到老版本的数据，说明是升级，执行数据迁移操作
@@ -203,6 +205,7 @@ export async function migrateOnData(dataStore: MigrateStore, canRelaunch = true)
     migrate_11_to_12,
     migrate_12_to_13,
     migrate_13_to_14,
+    migrate_14_to_15,
   ]
 
   for (; configVersion < CurrentVersion; configVersion++) {
@@ -801,5 +804,47 @@ async function migrate_13_to_14(dataStore: MigrateStore) {
   }
 
   log.info(`migrate_13_to_14, migrated ${migratedCount} image generation records`)
+  return false
+}
+
+async function migrate_14_to_15(dataStore: MigrateStore) {
+  if (platform.type !== 'web') {
+    return false
+  }
+
+  const chatSessionList = await dataStore.getData<SessionMeta[]>(StorageKey.ChatSessionsList, [])
+  if (chatSessionList.length === 0) {
+    return false
+  }
+
+  const defaultSessionIds = new Set([
+    ...defaultSessionsForEN.map((session) => session.id),
+    ...defaultSessionsForCN.map((session) => session.id),
+  ])
+
+  const removedSessions = chatSessionList.filter((sessionMeta) => defaultSessionIds.has(sessionMeta.id))
+  if (removedSessions.length === 0) {
+    return false
+  }
+
+  const keptSessions = chatSessionList.filter((sessionMeta) => !defaultSessionIds.has(sessionMeta.id))
+
+  if (dataStore.removeData) {
+    for (const sessionMeta of removedSessions) {
+      await dataStore.removeData(StorageKeyGenerator.session(sessionMeta.id))
+    }
+  }
+
+  if (keptSessions.length > 0) {
+    await dataStore.setData(StorageKey.ChatSessionsList, keptSessions)
+    log.info(`migrate_14_to_15, removed default web sessions: ${removedSessions.length}`)
+    return false
+  }
+
+  const lang = await platform.getLocale().catch(() => 'en')
+  const starterSession = buildStarterSession(lang)
+  await dataStore.setData(StorageKeyGenerator.session(starterSession.id), starterSession)
+  await dataStore.setData(StorageKey.ChatSessionsList, [getSessionMeta(starterSession)])
+  log.info('migrate_14_to_15, replaced default web sessions with starter session')
   return false
 }
