@@ -24,6 +24,29 @@ export const Route = createFileRoute('/session/$sessionId')({
   component: RouteComponent,
 })
 
+function summarizeMessagePreview(message: Message) {
+  const text = (message.contentParts || [])
+    .map((part) => {
+      if (part.type === 'text' || part.type === 'info' || part.type === 'reasoning') {
+        return part.text
+      }
+      return ''
+    })
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+  if (text) {
+    return text
+  }
+
+  if (message.generating) {
+    return 'Thinking...'
+  }
+
+  return message.role === 'assistant' ? 'Assistant response updated.' : 'Message sent.'
+}
+
 function RouteComponent() {
   const { t } = useTranslation()
   const { sessionId: currentSessionId } = Route.useParams()
@@ -39,6 +62,10 @@ function RouteComponent() {
   const hasVisibleAppWorkspace = Boolean(appConversation?.dockOpen && appConversation?.activeAppId)
 
   const currentMessageList = useMemo(() => (currentSession ? getAllMessageList(currentSession) : []), [currentSession])
+  const compactTranscriptMessages = useMemo(
+    () => currentMessageList.filter((message) => message.role !== 'system').slice(-2),
+    [currentMessageList]
+  )
   const lastGeneratingMessage = useMemo(
     () => currentMessageList.find((m: Message) => m.generating),
     [currentMessageList]
@@ -207,6 +234,26 @@ function RouteComponent() {
             currentSession={currentSession}
             className="h-full"
           />
+        </div>
+      )}
+
+      {hasVisibleAppWorkspace && compactTranscriptMessages.length > 0 && (
+        <div className="border-t border-[var(--mantine-color-gray-3)] bg-[var(--mantine-color-default)] px-3 py-2">
+          <div className="mx-auto flex w-full max-w-6xl flex-col gap-2">
+            {compactTranscriptMessages.map((message) => (
+              <div
+                key={message.id}
+                className="rounded-2xl border border-[var(--mantine-color-gray-2)] bg-[var(--mantine-color-body)] px-3 py-2"
+              >
+                <div className="mb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--mantine-color-dimmed)]">
+                  {message.role === 'assistant' ? 'Assistant' : 'You'}
+                </div>
+                <div className="line-clamp-2 text-sm text-[var(--mantine-color-text)]">
+                  {summarizeMessagePreview(message)}
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
