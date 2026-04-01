@@ -34,6 +34,7 @@ import {
   searchByPromptEngineering,
 } from './tools'
 import fileToolSet from './toolsets/file'
+import { getChatbridgeToolSet } from './toolsets/chatbridge'
 import { getToolSet } from './toolsets/knowledge-base'
 import websearchToolSet, { parseLinkTool, webSearchTool } from './toolsets/web-search'
 
@@ -156,9 +157,7 @@ export async function streamText(
 
   // 1. inject system prompt for tool use
   let toolSetInstructions = ''
-  // Step 1 of the project is basic chat. We will re-enable ChatBridge app tools
-  // once the plain chat path is stable and move on to tool invocation.
-  const chatbridgeToolSet = null
+  const chatbridgeToolSet = sessionId ? getChatbridgeToolSet(sessionId) : null
   // 预加载知识库工具集（异步获取文件列表）
   let kbToolSet = null
   if (knowledgeBase) {

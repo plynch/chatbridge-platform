@@ -1,6 +1,6 @@
 import { tool } from 'ai'
 import z from 'zod'
-import { getApprovedAppManifest } from '@/features/chatbridge/approvedCatalog'
+import { getToolDiscoveryApps } from '@/features/chatbridge/approvedCatalog'
 import { chatbridgeAppStore } from '@/stores/chatbridgeAppStore'
 
 const toolSetDescription = `
@@ -41,38 +41,45 @@ function schemaFromParameterDefinition(definition: Record<string, unknown> | und
 }
 
 export function getChatbridgeToolSet(sessionId: string) {
-  const manifest = getApprovedAppManifest('chess')
-  if (!manifest) {
+  const manifests = getToolDiscoveryApps()
+  if (!manifests.length) {
     return { description: '', tools: {} }
   }
 
   const tools = Object.fromEntries(
-    manifest.tools.map((toolSchema) => [
-      toolSchema.name,
-      tool({
-        description: `${toolSchema.description} Opens ${manifest.name} in the ChatBridge dock.`,
-        inputSchema: schemaFromParameterDefinition(toolSchema.parameters),
-        execute: async (input: Record<string, unknown>) => {
-          const invokedSession = chatbridgeAppStore
-            .getState()
-            .invokeTool(sessionId, manifest, toolSchema.name, input)
+    manifests.flatMap((manifest) =>
+      manifest.tools.map((toolSchema) => [
+        toolSchema.name,
+        tool({
+          description: `${toolSchema.description} Opens ${manifest.name} in the ChatBridge dock.`,
+          inputSchema: schemaFromParameterDefinition(toolSchema.parameters),
+          execute: async (input: Record<string, unknown>) => {
+            const invokedSession = chatbridgeAppStore
+              .getState()
+              .invokeTool(sessionId, manifest, toolSchema.name, input)
 
-          return {
-            appId: manifest.id,
-            appName: manifest.name,
-            appSessionId: invokedSession?.appSessionId,
-            status: 'opened',
-            toolName: toolSchema.name,
-          }
-        },
-      }),
-    ])
+            return {
+              appId: manifest.id,
+              appName: manifest.name,
+              appSessionId: invokedSession?.appSessionId,
+              status: 'opened',
+              toolName: toolSchema.name,
+            }
+          },
+        }),
+      ])
+    )
   )
 
   return {
-    description: `${toolSetDescription}\n## ${manifest.name}\n${manifest.tools
-      .map((toolSchema) => `- ${toolSchema.name}: ${toolSchema.description}`)
-      .join('\n')}\n`,
+    description: `${toolSetDescription}\n${manifests
+      .map(
+        (manifest) =>
+          `## ${manifest.name}\n${manifest.tools
+            .map((toolSchema) => `- ${toolSchema.name}: ${toolSchema.description}`)
+            .join('\n')}`
+      )
+      .join('\n\n')}\n`,
     tools,
   }
 }

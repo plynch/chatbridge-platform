@@ -1,6 +1,10 @@
 import type { ChatbridgeApprovedAppManifest } from '@shared/chatbridge/contract'
 
-export const approvedAppCatalog: ChatbridgeApprovedAppManifest[] = [
+export type ApprovedAppCatalogEntry = ChatbridgeApprovedAppManifest & {
+  toolDiscoveryEnabled: boolean
+}
+
+export const approvedAppCatalog: ApprovedAppCatalogEntry[] = [
   {
     id: 'chess',
     name: 'Chess',
@@ -11,14 +15,17 @@ export const approvedAppCatalog: ChatbridgeApprovedAppManifest[] = [
     origin: 'http://localhost:3201',
     allowedOrigins: ['http://localhost:3201'],
     suggestedDockHeight: 360,
+    toolDiscoveryEnabled: true,
     tools: [
       {
-        name: 'chess.start_game',
-        description: 'Start or resume a chess session.',
+        name: 'chess_start_game',
+        description: 'Open the Chess app so the student can play or resume a game in the dock.',
         parameters: {
           type: 'object',
           properties: {
             mode: { type: 'string', enum: ['play', 'analyze'] },
+            color: { type: 'string', enum: ['white', 'black', 'random'] },
+            resume: { type: 'boolean' },
           },
         },
       },
@@ -34,9 +41,10 @@ export const approvedAppCatalog: ChatbridgeApprovedAppManifest[] = [
     origin: 'http://localhost:3202',
     allowedOrigins: ['http://localhost:3202'],
     suggestedDockHeight: 340,
+    toolDiscoveryEnabled: false,
     tools: [
       {
-        name: 'vocab_builder.start_session',
+        name: 'vocab_builder_start_session',
         description: 'Open a vocab practice session for a chosen word list.',
         parameters: {
           type: 'object',
@@ -57,9 +65,10 @@ export const approvedAppCatalog: ChatbridgeApprovedAppManifest[] = [
     origin: 'http://localhost:3203',
     allowedOrigins: ['http://localhost:3203'],
     suggestedDockHeight: 340,
+    toolDiscoveryEnabled: false,
     tools: [
       {
-        name: 'math_defender.start_run',
+        name: 'math_defender_start_run',
         description: 'Start a new math defense run.',
         parameters: {
           type: 'object',
@@ -77,3 +86,6 @@ export function getApprovedAppManifest(appId: string) {
   return approvedAppCatalog.find((app) => app.id === appId)
 }
 
+export function getToolDiscoveryApps() {
+  return approvedAppCatalog.filter((app) => app.toolDiscoveryEnabled)
+}
