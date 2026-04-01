@@ -107,10 +107,13 @@ export default class WebPlatform extends IndexedDBStorage implements Platform {
 
   public async initTracking() {
     const GAID = 'G-B365F44W6E'
+    if (typeof window.gtag !== 'function') {
+      return
+    }
     try {
       const conf = await this.getConfig()
       window.gtag('config', GAID, {
-        app_name: 'chatbox',
+        app_name: 'chatbridge',
         user_id: conf.uuid,
         client_id: conf.uuid,
         app_version: await this.getVersion(),
@@ -120,12 +123,15 @@ export default class WebPlatform extends IndexedDBStorage implements Platform {
       })
     } catch (e) {
       window.gtag('config', GAID, {
-        app_name: 'chatbox',
+        app_name: 'chatbridge',
       })
       throw e
     }
   }
   public trackingEvent(name: string, params: { [key: string]: string }) {
+    if (typeof window.gtag !== 'function') {
+      return
+    }
     window.gtag('event', name, params)
   }
 
