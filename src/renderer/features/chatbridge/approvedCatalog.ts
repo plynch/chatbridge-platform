@@ -43,7 +43,7 @@ const runtimeCatalog: AppRuntimeCatalogEntry[] = [
     authType: 'internal',
     localUrl: 'http://localhost:3201',
     productionUrl: 'https://chatbridge-plugin-chess-staging-production.up.railway.app',
-    suggestedDockHeight: 360,
+    suggestedDockHeight: 560,
     toolDiscoveryEnabled: true,
     tools: [
       {
@@ -67,7 +67,7 @@ const runtimeCatalog: AppRuntimeCatalogEntry[] = [
     version: '0.1.0',
     authType: 'external-authenticated',
     localUrl: 'http://localhost:3202',
-    suggestedDockHeight: 340,
+    suggestedDockHeight: 420,
     toolDiscoveryEnabled: false,
     tools: [
       {
@@ -89,7 +89,7 @@ const runtimeCatalog: AppRuntimeCatalogEntry[] = [
     version: '0.1.0',
     authType: 'internal',
     localUrl: 'http://localhost:3203',
-    suggestedDockHeight: 340,
+    suggestedDockHeight: 420,
     toolDiscoveryEnabled: false,
     tools: [
       {

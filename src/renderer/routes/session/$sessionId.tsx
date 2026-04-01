@@ -167,14 +167,15 @@ function RouteComponent() {
   }, [currentSession?.settings?.provider, currentSession?.settings?.modelId])
 
   return currentSession ? (
-    <div className="flex flex-col h-full">
+    <div className="flex h-full min-h-0 flex-col">
       <Header session={currentSession} />
 
-      {/* MessageList 设置 key，确保每个 session 对应新的 MessageList 实例 */}
-      <MessageList ref={messageListRef} key={`message-list${currentSessionId}`} currentSession={currentSession} />
-
-      {/* <ScrollButtons /> */}
       <AppDock sessionId={currentSession.id} />
+
+      <div className="min-h-0 flex-1">
+        {/* MessageList 设置 key，确保每个 session 对应新的 MessageList 实例 */}
+        <MessageList ref={messageListRef} key={`message-list${currentSessionId}`} currentSession={currentSession} />
+      </div>
 
       <ErrorBoundary name="session-inputbox">
         <InputBox

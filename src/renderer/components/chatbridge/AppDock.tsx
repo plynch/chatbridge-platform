@@ -220,7 +220,7 @@ export default function AppDock({ sessionId }: AppDockProps) {
   }, [conversation, pauseActiveApp, sessionId, setDockOpen])
 
   return (
-    <div className="border-t border-[var(--mantine-color-gray-3)] bg-[var(--mantine-color-body)]">
+    <div className="border-b border-[var(--mantine-color-gray-3)] bg-[var(--mantine-color-body)]">
       <div className="flex flex-wrap items-center gap-2 px-3 py-2">
         <div className="flex items-center gap-2 text-sm font-medium text-[var(--mantine-color-text)]">
           <IconApps size={16} />
@@ -256,7 +256,7 @@ export default function AppDock({ sessionId }: AppDockProps) {
             onClick={toggleDock}
           >
             {conversation?.dockOpen ? <IconChevronDown size={14} /> : <IconChevronUp size={14} />}
-            {conversation?.dockOpen ? 'Collapse' : 'Open'}
+            {conversation?.dockOpen ? 'Hide app' : 'Show app'}
           </button>
         </div>
       </div>
@@ -265,9 +265,12 @@ export default function AppDock({ sessionId }: AppDockProps) {
         <div className="border-t border-[var(--mantine-color-gray-3)] bg-[var(--mantine-color-default)]">
           {activeManifest && activeSession ? (
             <>
-              <div className="flex items-start justify-between gap-4 px-3 py-2">
+              <div className="flex items-start justify-between gap-4 px-3 py-3">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 text-sm font-semibold">
+                    <span className="rounded-full bg-[var(--mantine-color-blue-0)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--mantine-color-blue-8)]">
+                      Active app
+                    </span>
                     <span>{activeManifest.name}</span>
                     {activeManifest.authType === 'external-authenticated' && (
                       <span className="rounded-full bg-[var(--mantine-color-yellow-0)] px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-[var(--mantine-color-yellow-8)]">
@@ -304,7 +307,7 @@ export default function AppDock({ sessionId }: AppDockProps) {
                 </div>
               </div>
 
-              <div className="border-t border-[var(--mantine-color-gray-3)]" style={{ height: conversation.dockHeight }}>
+              <div className="border-t border-[var(--mantine-color-gray-3)] bg-[#faf8f3]" style={{ height: conversation.dockHeight }}>
                 <iframe
                   key={`${activeManifest.id}-${iframeNonce}`}
                   ref={iframeRef}

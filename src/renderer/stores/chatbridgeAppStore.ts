@@ -31,9 +31,13 @@ type ConversationDockState = {
   appSessions: Record<string, PersistedAppSession>
 }
 
-const DEFAULT_DOCK_HEIGHT = 340
-const MIN_DOCK_HEIGHT = 240
-const MAX_DOCK_HEIGHT = 520
+const DEFAULT_DOCK_HEIGHT = 460
+const MIN_DOCK_HEIGHT = 300
+const MAX_DOCK_HEIGHT = 720
+
+function resolveDockHeight(currentHeight: number | undefined, suggestedHeight: number | undefined) {
+  return clampDockHeight(Math.max(currentHeight || 0, suggestedHeight || DEFAULT_DOCK_HEIGHT))
+}
 
 function createConversationState(): ConversationDockState {
   return {
@@ -90,7 +94,7 @@ export const chatbridgeAppStore = createStore(
                   ...conversation,
                   activeAppId: manifest.id,
                   dockOpen: true,
-                  dockHeight: clampDockHeight(conversation.dockHeight || manifest.suggestedDockHeight),
+                  dockHeight: resolveDockHeight(conversation.dockHeight, manifest.suggestedDockHeight),
                   recentAppIds: updateRecentApps(conversation.recentAppIds, manifest.id),
                   appSessions: {
                     ...conversation.appSessions,
@@ -142,7 +146,7 @@ export const chatbridgeAppStore = createStore(
                   ...conversation,
                   activeAppId: manifest.id,
                   dockOpen: true,
-                  dockHeight: clampDockHeight(conversation.dockHeight || manifest.suggestedDockHeight),
+                  dockHeight: resolveDockHeight(conversation.dockHeight, manifest.suggestedDockHeight),
                   recentAppIds: updateRecentApps(conversation.recentAppIds, manifest.id),
                   appSessions: {
                     ...conversation.appSessions,
