@@ -6,7 +6,6 @@ import {
   IconHelpCircle,
   IconInfoCircle,
   IconLayoutSidebarLeftCollapse,
-  IconPhotoPlus,
   IconSettingsFilled,
 } from '@tabler/icons-react'
 import { useNavigate } from '@tanstack/react-router'
@@ -63,14 +62,6 @@ export default function Sidebar() {
     }
     trackingEvent('create_new_conversation', { event_category: 'user' })
   }, [navigate, setShowSidebar, isSmallScreen])
-
-  const handleCreateNewPictureSession = useCallback(() => {
-    navigate({ to: '/image-creator' })
-    if (isSmallScreen) {
-      setShowSidebar(false)
-    }
-    trackingEvent('open_image_creator', { event_category: 'user' })
-  }, [isSmallScreen, setShowSidebar, navigate])
 
   const handleCreateNewTask = useCallback(() => {
     taskSessionStore.getState().setCurrentTaskId(null)
@@ -230,15 +221,6 @@ export default function Sidebar() {
                 <Button variant="light" fullWidth data-testid="new-chat-button" onClick={handleCreateNewSession}>
                   <ScalableIcon icon={IconCirclePlus} className="mr-2" />
                   {t('New Chat')}
-                </Button>
-                <Button
-                  variant="light"
-                  fullWidth
-                  data-testid="new-image-button"
-                  onClick={handleCreateNewPictureSession}
-                >
-                  <ScalableIcon icon={IconPhotoPlus} className="mr-2" />
-                  {t('Create Image')}
                 </Button>
               </>
             )}

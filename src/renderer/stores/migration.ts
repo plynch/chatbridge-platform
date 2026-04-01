@@ -59,7 +59,7 @@ type MigrateStore = {
   setBlob?: (key: string, value: string) => Promise<void>
 }
 
-export const CurrentVersion = 15
+export const CurrentVersion = 16
 
 async function doMigrateStorage(oldStorage: Storage) {
   // 找到老版本的数据，说明是升级，执行数据迁移操作
@@ -206,6 +206,7 @@ export async function migrateOnData(dataStore: MigrateStore, canRelaunch = true)
     migrate_12_to_13,
     migrate_13_to_14,
     migrate_14_to_15,
+    migrate_15_to_16,
   ]
 
   for (; configVersion < CurrentVersion; configVersion++) {
@@ -846,5 +847,44 @@ async function migrate_14_to_15(dataStore: MigrateStore) {
   await dataStore.setData(StorageKeyGenerator.session(starterSession.id), starterSession)
   await dataStore.setData(StorageKey.ChatSessionsList, [getSessionMeta(starterSession)])
   log.info('migrate_14_to_15, replaced default web sessions with starter session')
+  return false
+}
+
+async function migrate_15_to_16(dataStore: MigrateStore) {
+  if (platform.type !== 'web') {
+    return false
+  }
+
+  const settings = await dataStore.getData<Settings>(StorageKey.Settings, defaults.settings())
+  await dataStore.setData(StorageKey.Settings, {
+    ...settings,
+    messageLayout: 'left',
+    showModelName: false,
+    showTokenCount: false,
+    showTokenUsed: false,
+  })
+
+  const hiddenSessionIds = new Set([
+    ...defaultSessionsForEN.map((session) => session.id),
+    ...defaultSessionsForCN.map((session) => session.id),
+    'chatbridge-starter-session-en',
+    'chatbridge-starter-session-zh',
+  ])
+
+  const chatSessionList = await dataStore.getData<SessionMeta[]>(StorageKey.ChatSessionsList, [])
+  const keptSessions = chatSessionList.filter((sessionMeta) => !hiddenSessionIds.has(sessionMeta.id))
+  const removedSessions = chatSessionList.filter((sessionMeta) => hiddenSessionIds.has(sessionMeta.id))
+
+  if (dataStore.removeData) {
+    for (const sessionMeta of removedSessions) {
+      await dataStore.removeData(StorageKeyGenerator.session(sessionMeta.id))
+    }
+  }
+
+  if (removedSessions.length > 0) {
+    await dataStore.setData(StorageKey.ChatSessionsList, keptSessions)
+    log.info(`migrate_15_to_16, removed inherited demo sessions: ${removedSessions.length}`)
+  }
+
   return false
 }

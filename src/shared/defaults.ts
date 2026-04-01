@@ -76,12 +76,12 @@ export function settings(): Settings {
 
     showWordCount: false,
     showTokenCount: false,
-    showTokenUsed: true,
-    showModelName: true,
+    showTokenUsed: false,
+    showModelName: false,
     showMessageTimestamp: false,
     showFirstTokenLatency: false,
     showAvatar: true,
-    // messageLayout: 'left' as const, // 不设置默认值，这样可以通过判断这个值是否为空来判断是否通过了新功能引导
+    messageLayout: 'left' as const,
     userAvatarKey: '',
     defaultAssistantAvatarKey: '',
     backgroundImageKey: '',

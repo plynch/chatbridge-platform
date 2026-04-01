@@ -43,10 +43,7 @@ async function initSessionsIfNeeded() {
 
 async function initPresetSessions() {
   const lang = await platform.getLocale().catch((e) => 'en')
-  const starterSession = buildStarterSession(lang)
-
-  const defaultSessions =
-    platform.type === 'web' ? [starterSession] : lang.startsWith('zh') ? defaultSessionsForCN : defaultSessionsForEN
+  const defaultSessions = platform.type === 'web' ? [] : lang.startsWith('zh') ? defaultSessionsForCN : defaultSessionsForEN
 
   for (const session of defaultSessions) {
     await storage.setItemNow(StorageKeyGenerator.session(session.id), session)
