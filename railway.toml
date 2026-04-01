@@ -1,6 +1,5 @@
 [build]
-builder = "NIXPACKS"
-buildCommand = "pnpm build:web"
+builder = "DOCKERFILE"
 
 [deploy]
 startCommand = "node server/web-server.mjs"

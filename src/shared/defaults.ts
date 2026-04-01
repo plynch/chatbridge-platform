@@ -152,6 +152,20 @@ export function settings(): Settings {
       [ModelProviderEnum.OpenAI]: {
         apiHost: getManagedOpenAIHost(),
         apiKey: 'platform-managed',
+        models: [
+          {
+            modelId: 'openai/gpt-4o-mini',
+            capabilities: ['vision', 'tool_use'],
+            contextWindow: 128_000,
+            maxOutput: 16_384,
+          },
+          {
+            modelId: 'anthropic/claude-3.7-sonnet',
+            capabilities: ['vision', 'tool_use', 'reasoning'],
+            contextWindow: 200_000,
+            maxOutput: 128_000,
+          },
+        ],
       },
     },
     skills: {
@@ -172,7 +186,7 @@ export function getDefaultPrompt() {
 export function chatSessionSettings(): SessionSettings {
   return {
     provider: ModelProviderEnum.OpenAI,
-    modelId: 'gpt-4o-mini',
+    modelId: 'openai/gpt-4o-mini',
     maxContextMessageCount: Number.MAX_SAFE_INTEGER,
   }
 }
