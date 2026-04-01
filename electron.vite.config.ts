@@ -86,6 +86,8 @@ if (inferredDist) {
 export default defineConfig(({ mode }) => {
   const isProduction = mode === 'production'
   const isWeb = process.env.CHATBOX_BUILD_PLATFORM === 'web'
+  const mainEntry = isWeb ? resolve(__dirname, 'src/main/web-main.ts') : resolve(__dirname, 'src/main/main.ts')
+  const preloadEntry = isWeb ? resolve(__dirname, 'src/preload/web-preload.ts') : resolve(__dirname, 'src/preload/index.ts')
 
   return {
     main: {
@@ -119,7 +121,7 @@ export default defineConfig(({ mode }) => {
       build: {
         outDir: isProduction ? 'release/app/dist/main' : undefined,
         lib: {
-          entry: resolve(__dirname, 'src/main/main.ts'),
+          entry: mainEntry,
         },
         sourcemap: isProduction ? 'hidden' : true,
         minify: isProduction,
@@ -158,7 +160,7 @@ export default defineConfig(({ mode }) => {
       build: {
         outDir: isProduction ? 'release/app/dist/preload' : undefined,
         lib: {
-          entry: resolve(__dirname, 'src/preload/index.ts'),
+          entry: preloadEntry,
         },
         sourcemap: isProduction ? 'hidden' : true,
         minify: isProduction,
