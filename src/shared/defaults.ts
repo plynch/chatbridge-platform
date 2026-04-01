@@ -95,7 +95,7 @@ export function settings(): Settings {
     allowReportingAndTracking: true,
 
     enableMarkdownRendering: true,
-    enableLaTeXRendering: true,
+    enableLaTeXRendering: false,
     enableMermaidRendering: true,
     injectDefaultMetadata: true,
     autoPreviewArtifacts: false,

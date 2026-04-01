@@ -1,5 +1,4 @@
 import { Menu, type MenuProps } from '@mui/material'
-import 'katex/dist/katex.min.css'
 import { alpha, styled } from '@mui/material/styles'
 import { useLanguage } from '@/stores/settingsStore'
 
