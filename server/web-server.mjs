@@ -115,7 +115,7 @@ async function handleOpenAIProxy(req, res, url) {
     return sendJson(res, 500, { error: 'OPENROUTER_API_KEY is not configured' })
   }
 
-  const upstreamPath = url.pathname.replace(/^\/api\/openai/, '') || '/'
+  const upstreamPath = (url.pathname.replace(/^\/api\/openai/, '') || '/').replace(/^\/v1(\/|$)/, '/')
   const upstreamUrl = `${openRouterBaseUrl}${upstreamPath}${url.search || ''}`
   const body = req.method === 'GET' || req.method === 'HEAD' ? undefined : await readRequestBody(req)
 
