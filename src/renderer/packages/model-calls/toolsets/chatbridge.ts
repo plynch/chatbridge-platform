@@ -54,9 +54,18 @@ export function getChatbridgeToolSet(sessionId: string) {
           description: `${toolSchema.description} Opens ${manifest.name} in the ChatBridge dock.`,
           inputSchema: schemaFromParameterDefinition(toolSchema.parameters),
           execute: async (input: Record<string, unknown>) => {
+            const existingSession = chatbridgeAppStore.getState().conversations[sessionId]?.appSessions[manifest.id]
+            const shouldDefaultResume =
+              Object.prototype.hasOwnProperty.call(toolSchema.parameters?.properties || {}, 'resume') &&
+              input.resume === undefined &&
+              existingSession &&
+              existingSession.status !== 'complete' &&
+              existingSession.status !== 'error'
+
+            const nextInput = shouldDefaultResume ? { ...input, resume: true } : input
             const invokedSession = chatbridgeAppStore
               .getState()
-              .invokeTool(sessionId, manifest, toolSchema.name, input)
+              .invokeTool(sessionId, manifest, toolSchema.name, nextInput)
 
             return {
               appId: manifest.id,
@@ -64,6 +73,7 @@ export function getChatbridgeToolSet(sessionId: string) {
               appSessionId: invokedSession?.appSessionId,
               status: 'opened',
               toolName: toolSchema.name,
+              resumedExistingSession: shouldDefaultResume,
             }
           },
         }),

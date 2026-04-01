@@ -37,6 +37,7 @@ import fileToolSet from './toolsets/file'
 import { getChatbridgeToolSet } from './toolsets/chatbridge'
 import { getToolSet } from './toolsets/knowledge-base'
 import websearchToolSet, { parseLinkTool, webSearchTool } from './toolsets/web-search'
+import { getChatbridgeAppContextForPrompt } from '@/stores/chatbridgeAppStore'
 
 /**
  * 处理搜索结果并返回模型响应的通用函数
@@ -158,6 +159,7 @@ export async function streamText(
   // 1. inject system prompt for tool use
   let toolSetInstructions = ''
   const chatbridgeToolSet = sessionId ? getChatbridgeToolSet(sessionId) : null
+  const appContext = sessionId ? getChatbridgeAppContextForPrompt(sessionId) : ''
   // 预加载知识库工具集（异步获取文件列表）
   let kbToolSet = null
   if (knowledgeBase) {
@@ -178,6 +180,9 @@ export async function streamText(
   }
   if (chatbridgeToolSet) {
     toolSetInstructions += chatbridgeToolSet.description
+  }
+  if (appContext) {
+    toolSetInstructions += `\n${appContext}\n`
   }
 
   params.messages = injectModelSystemPrompt(

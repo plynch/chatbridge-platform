@@ -57,6 +57,22 @@ function updateRecentApps(recentAppIds: string[], appId: string) {
   return [appId, ...recentAppIds.filter((id) => id !== appId)].slice(0, 5)
 }
 
+function summarizeStateForPrompt(state: Record<string, unknown> | undefined) {
+  if (!state) {
+    return ''
+  }
+
+  const interestingEntries = Object.entries(state)
+    .filter(([, value]) => ['string', 'number', 'boolean'].includes(typeof value))
+    .slice(0, 6)
+
+  if (!interestingEntries.length) {
+    return ''
+  }
+
+  return interestingEntries.map(([key, value]) => `${key}=${String(value)}`).join(', ')
+}
+
 export const chatbridgeAppStore = createStore(
   persist(
     combine(
@@ -422,4 +438,46 @@ export const chatbridgeAppStore = createStore(
 
 export function useChatbridgeAppStore<U>(selector: Parameters<typeof useStore<typeof chatbridgeAppStore, U>>[1]) {
   return useStore<typeof chatbridgeAppStore, U>(chatbridgeAppStore, selector)
+}
+
+export function getChatbridgeAppContextForPrompt(chatSessionId: string) {
+  const conversation = chatbridgeAppStore.getState().conversations[chatSessionId]
+  if (!conversation) {
+    return ''
+  }
+
+  const sessions = Object.values(conversation.appSessions).sort((a, b) => b.updatedAt - a.updatedAt)
+  if (!sessions.length) {
+    return ''
+  }
+
+  const activeSession = conversation.activeAppId ? conversation.appSessions[conversation.activeAppId] : undefined
+  const lines: string[] = []
+
+  if (activeSession) {
+    const stateSummary = summarizeStateForPrompt(activeSession.latestState)
+    lines.push(
+      `Active app session: ${activeSession.appId} (${activeSession.status})${activeSession.latestSummary ? ` — ${activeSession.latestSummary}` : ''}${stateSummary ? ` [${stateSummary}]` : ''}`
+    )
+  }
+
+  const recentSessions = sessions
+    .filter((session) => session !== activeSession)
+    .slice(0, 2)
+    .map((session) => {
+      const stateSummary = summarizeStateForPrompt(session.latestState)
+      return `Recent app session: ${session.appId} (${session.status})${session.latestSummary ? ` — ${session.latestSummary}` : ''}${stateSummary ? ` [${stateSummary}]` : ''}`
+    })
+
+  lines.push(...recentSessions)
+
+  if (!lines.length) {
+    return ''
+  }
+
+  return [
+    'The platform is tracking these app sessions for this conversation.',
+    'Use them as trusted context for follow-up questions, resume decisions, and post-app coaching.',
+    ...lines,
+  ].join('\n')
 }
