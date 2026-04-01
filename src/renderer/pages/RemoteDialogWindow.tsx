@@ -14,6 +14,10 @@ export default function RemoteDialogWindow() {
   const [open, setOpen] = useState(false)
   const [dialogConfig, setDialogConfig] = useState<remote.DialogConfig | null>(null)
 
+  if (platform.type === 'web') {
+    return null
+  }
+
   const checkRemoteDialog = async () => {
     const config = await platform.getConfig()
     const settings = settingsStore.getState().getSettings()

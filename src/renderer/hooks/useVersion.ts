@@ -51,6 +51,10 @@ export default function useVersion() {
       const settings = await platform.getSettings()
       const version = await platform.getVersion()
       _setVersion(version)
+      if (platform.type === 'web') {
+        setNeedCheckUpdate(false)
+        return
+      }
       try {
         const os = await platform.getPlatform()
         const needUpdate = await remote.checkNeedUpdate(version, os, config, settings)
