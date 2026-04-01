@@ -177,21 +177,17 @@ function RouteComponent() {
 
       <AppDock sessionId={currentSession.id} />
 
-      <div
-        className={
-          hasVisibleAppWorkspace
-            ? 'h-[120px] min-h-[110px] flex-none border-t border-[var(--mantine-color-gray-3)] bg-[var(--mantine-color-body)]'
-            : 'min-h-0 flex-1'
-        }
-      >
-        {/* MessageList 设置 key，确保每个 session 对应新的 MessageList 实例 */}
-        <MessageList
-          ref={messageListRef}
-          key={`message-list${currentSessionId}`}
-          currentSession={currentSession}
-          className="h-full"
-        />
-      </div>
+      {!hasVisibleAppWorkspace && (
+        <div className="min-h-0 flex-1">
+          {/* MessageList 设置 key，确保每个 session 对应新的 MessageList 实例 */}
+          <MessageList
+            ref={messageListRef}
+            key={`message-list${currentSessionId}`}
+            currentSession={currentSession}
+            className="h-full"
+          />
+        </div>
+      )}
 
       <ErrorBoundary name="session-inputbox">
         <InputBox
