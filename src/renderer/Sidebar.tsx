@@ -3,7 +3,7 @@ import SwipeableDrawer from '@mui/material/SwipeableDrawer'
 import {
   IconCirclePlus,
   IconCode,
-  IconHelpCircle,
+  IconLayoutGrid,
   IconInfoCircle,
   IconLayoutSidebarLeftCollapse,
   IconSettingsFilled,
@@ -228,19 +228,17 @@ export default function Sidebar() {
 
           {isSmallScreen ? (
             <Flex gap="md" align="center">
-              {!versionHook.isExceeded && (
-                <ActionIcon
-                  variant="transparent"
-                  color="chatbox-secondary"
-                  size={24}
-                  onClick={() => {
-                    navigate({ to: '/guide' })
-                    setShowSidebar(false)
-                  }}
-                >
-                  <ScalableIcon icon={IconHelpCircle} size={20} />
-                </ActionIcon>
-              )}
+              <ActionIcon
+                variant="transparent"
+                color="chatbox-secondary"
+                size={24}
+                onClick={() => {
+                  navigate({ to: '/apps' })
+                  setShowSidebar(false)
+                }}
+              >
+                <ScalableIcon icon={IconLayoutGrid} size={20} />
+              </ActionIcon>
               <ActionIcon
                 variant="transparent"
                 color="chatbox-secondary"
@@ -271,23 +269,21 @@ export default function Sidebar() {
               <NavLink
                 c="chatbox-secondary"
                 className="rounded"
+                label={t('Apps')}
+                leftSection={<ScalableIcon icon={IconLayoutGrid} size={20} />}
+                onClick={() => navigate({ to: '/apps' })}
+                variant="light"
+                p="xs"
+              />
+              <NavLink
+                c="chatbox-secondary"
+                className="rounded"
                 label={t('Settings')}
                 leftSection={<ScalableIcon icon={IconSettingsFilled} size={20} />}
                 onClick={() => navigateToSettings()}
                 variant="light"
                 p="xs"
               />
-              {!versionHook.isExceeded && (
-                <NavLink
-                  c="chatbox-secondary"
-                  className="rounded"
-                  label={t('Help')}
-                  leftSection={<ScalableIcon icon={IconHelpCircle} size={20} />}
-                  onClick={() => navigate({ to: '/guide' })}
-                  variant="light"
-                  p="xs"
-                />
-              )}
               {FORCE_ENABLE_DEV_PAGES && (
                 <NavLink
                   c="chatbox-secondary"

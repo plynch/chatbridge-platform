@@ -9,6 +9,11 @@ Use these tools to open approved educational apps inside ChatBridge when the tas
 - Prefer an app tool when the user needs to play, practice, or work through something visually.
 - App tools open an app in the dock and return an app session handle.
 - The app will continue working in the dock and report completion back to the conversation later.
+- For simple intents like "study vocab", open the app immediately instead of asking extra setup questions in chat.
+- Let the app collect follow-up details inside the workspace when the tool description says it will.
+- If the request is ambiguous across multiple apps, do not open one yet. Offer a short list of relevant activities and ask the user to choose.
+- Example: for "I want to play a game", suggest options like Chess or Math Defender instead of opening Chess automatically.
+- Only auto-open an app when the user intent clearly points to that specific app.
 `
 
 function schemaFromParameterDefinition(definition: Record<string, unknown> | undefined) {

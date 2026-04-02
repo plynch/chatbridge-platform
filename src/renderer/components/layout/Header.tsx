@@ -12,6 +12,7 @@ import * as settingActions from '@/stores/settingActions'
 import { useUIStore } from '@/stores/uiStore'
 import Divider from '../common/Divider'
 import { ScalableIcon } from '../common/ScalableIcon'
+import ShellIdentityControl from './ShellIdentityControl'
 import Toolbar from './Toolbar'
 import WindowControls from './WindowControls'
 
@@ -109,6 +110,8 @@ export default function Header(props: { session: Session }) {
             </ActionIcon>
           </Tooltip>
         </Flex>
+
+        <ShellIdentityControl compact={isSmallScreen} />
 
         <Toolbar sessionId={currentSession.id} />
 

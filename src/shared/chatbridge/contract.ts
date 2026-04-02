@@ -6,6 +6,15 @@ export type ChatbridgeToolSchema = {
   parameters: Record<string, unknown>
 }
 
+export type ChatbridgeAppPresentation = {
+  launchLabel?: string
+  iconLabel?: string
+  iconBackground?: string
+  iconForeground?: string
+  artworkPath?: string
+  artworkAlt?: string
+}
+
 export type ChatbridgeApprovedAppManifest = {
   id: string
   name: string
@@ -16,6 +25,7 @@ export type ChatbridgeApprovedAppManifest = {
   origin: string
   allowedOrigins: string[]
   suggestedDockHeight: number
+  presentation?: ChatbridgeAppPresentation
   tools: ChatbridgeToolSchema[]
 }
 
@@ -31,6 +41,18 @@ export type ChatbridgeToolInvocation = {
   toolName: string
   args: Record<string, unknown>
   invokedAt: number
+}
+
+export type ChatbridgeAuthProvider = 'google' | 'microsoft'
+
+export type ChatbridgeAuthRequestAction = 'status' | 'connect'
+
+export type ChatbridgeAuthStatus = 'disconnected' | 'connecting' | 'connected' | 'error'
+
+export type ChatbridgeCapabilityRequest = {
+  requestId: string
+  capability: string
+  input?: Record<string, unknown>
 }
 
 export type ChatbridgeAppCompletePayload = {
@@ -55,7 +77,33 @@ export type ChatbridgeToolInvokeMessage = {
   payload: ChatbridgeToolInvocation
 }
 
-export type ChatbridgePlatformToAppMessage = ChatbridgePlatformInitMessage | ChatbridgeToolInvokeMessage
+export type ChatbridgeAuthStatusMessage = {
+  type: 'auth.status'
+  payload: {
+    requestId?: string
+    provider: ChatbridgeAuthProvider
+    status: ChatbridgeAuthStatus
+    connected: boolean
+    message?: string
+  }
+}
+
+export type ChatbridgeCapabilityResultMessage = {
+  type: 'capability.result'
+  payload: {
+    requestId: string
+    capability: string
+    ok: boolean
+    data?: Record<string, unknown>
+    error?: string
+  }
+}
+
+export type ChatbridgePlatformToAppMessage =
+  | ChatbridgePlatformInitMessage
+  | ChatbridgeToolInvokeMessage
+  | ChatbridgeAuthStatusMessage
+  | ChatbridgeCapabilityResultMessage
 
 export type ChatbridgeAppReadyMessage = {
   type: 'app.ready'
@@ -81,8 +129,24 @@ export type ChatbridgeAppErrorMessage = {
   }
 }
 
+export type ChatbridgeAuthRequestMessage = {
+  type: 'auth.request'
+  payload: {
+    requestId: string
+    provider: ChatbridgeAuthProvider
+    action: ChatbridgeAuthRequestAction
+  }
+}
+
+export type ChatbridgeCapabilityRequestMessage = {
+  type: 'capability.request'
+  payload: ChatbridgeCapabilityRequest
+}
+
 export type ChatbridgeAppToPlatformMessage =
   | ChatbridgeAppReadyMessage
   | ChatbridgeAppStateUpdateMessage
   | ChatbridgeAppCompleteMessage
   | ChatbridgeAppErrorMessage
+  | ChatbridgeAuthRequestMessage
+  | ChatbridgeCapabilityRequestMessage

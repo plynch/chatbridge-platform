@@ -1,7 +1,7 @@
 import NiceModal from '@ebay/nice-modal-react'
 import { Avatar, Box, Divider, Flex, Paper, ScrollArea, Space, Stack, Text } from '@mantine/core'
 import type { CopilotDetail, ImageSource, Session } from '@shared/types'
-import { IconChevronLeft, IconChevronRight, IconMessageCircle2Filled, IconX } from '@tabler/icons-react'
+import { IconChevronLeft, IconChevronRight, IconMessageCircle2Filled, IconSparkles, IconX } from '@tabler/icons-react'
 import { createFileRoute, useRouterState } from '@tanstack/react-router'
 import { zodValidator } from '@tanstack/zod-adapter'
 import clsx from 'clsx'
@@ -14,8 +14,10 @@ import { ImageInStorage } from '@/components/Image'
 import InputBox, { type InputBoxPayload } from '@/components/InputBox/InputBox'
 import HomepageIcon from '@/components/icons/HomepageIcon'
 import Page from '@/components/layout/Page'
+import ShellIdentityControl from '@/components/layout/ShellIdentityControl'
 import { useMyCopilots } from '@/hooks/useCopilots'
 import { useIsSmallScreen } from '@/hooks/useScreenChange'
+import { resetLocalChatbridgeData } from '@/lib/resetLocalChatbridgeData'
 import { router } from '@/router'
 import { createSession as createSessionStore } from '@/stores/chatStore'
 import { submitNewUserMessage, switchCurrentSession } from '@/stores/sessionActions'
@@ -29,12 +31,14 @@ export const Route = createFileRoute('/')({
       copilotId: z.string().optional(),
       copilot: z.string().optional(),
       settings: z.string().optional(),
+      reset: z.string().optional(),
     })
   ),
 })
 
 function Index() {
   const { t } = useTranslation()
+  const search = Route.useSearch()
   const isSmallScreen = useIsSmallScreen()
   const newSessionState = useUIStore((s) => s.newSessionState)
   const setNewSessionState = useUIStore((s) => s.setNewSessionState)
@@ -48,6 +52,29 @@ function Index() {
     id: 'new',
     ...initEmptyChatSession(),
   })
+  const [isResetting, setIsResetting] = useState(false)
+
+  useEffect(() => {
+    if (search.reset !== '1') {
+      return
+    }
+
+    let cancelled = false
+    setIsResetting(true)
+
+    void (async () => {
+      await resetLocalChatbridgeData()
+      if (cancelled) {
+        return
+      }
+      router.navigate({ to: '/', search: {}, replace: true })
+      window.location.replace('/')
+    })()
+
+    return () => {
+      cancelled = true
+    }
+  }, [search.reset])
 
   const selectedModel = useMemo(() => {
     if (session.settings?.provider && session.settings?.modelId) {
@@ -193,14 +220,84 @@ function Index() {
     return true
   }, [session])
 
+  const starterActivities = useMemo(
+    () => [
+      {
+        title: 'Play Chess',
+        subtitle: 'Challenge the computer and choose your difficulty.',
+        prompt: 'I want to play chess',
+      },
+      {
+        title: 'Study Vocab',
+        subtitle: 'Practice science vocabulary and save a reminder if you want one.',
+        prompt: 'study vocab',
+      },
+      {
+        title: 'Math Defender',
+        subtitle: 'Play a quick arcade-style math game with timed questions.',
+        prompt: 'I want to practice math',
+      },
+    ],
+    []
+  )
+
+  const handleStarterPrompt = useCallback(
+    async (prompt: string) => {
+      const constructedMessage = sessionHelpers.constructUserMessage(prompt)
+      await handleSubmit({ constructedMessage, needGenerating: true })
+    },
+    [handleSubmit]
+  )
+
   return (
-    <Page title="">
+    <Page title="" right={<ShellIdentityControl compact={isSmallScreen} />}>
       <div className="p-0 flex flex-col h-full">
         <Stack align="center" justify="center" gap="sm" flex={1}>
           <HomepageIcon className="h-8" />
           <Text fw="600" size={isSmallScreen ? 'sm' : 'md'}>
-            {t('What can I help you with today?')}
+            {isResetting ? 'Resetting ChatBridge...' : 'Welcome to ChatBridge'}
           </Text>
+          <Text c="chatbox-secondary" size={isSmallScreen ? 'xs' : 'sm'}>
+            {isResetting
+              ? 'Clearing local app data and reloading a fresh session.'
+              : 'Choose an activity to jump in, or type what you want to do.'}
+          </Text>
+
+          {!isResetting && (
+            <Flex
+              gap="sm"
+              wrap="wrap"
+              justify="center"
+              className={clsx(widthFull ? 'w-full px-4' : 'w-full max-w-4xl px-4')}
+            >
+              {starterActivities.map((activity) => (
+                <Paper
+                  key={activity.title}
+                  withBorder
+                  radius="lg"
+                  p="md"
+                  w={isSmallScreen ? '100%' : 240}
+                  className="cursor-pointer transition-transform hover:-translate-y-0.5 hover:shadow-md"
+                  onClick={() => void handleStarterPrompt(activity.prompt)}
+                >
+                  <Stack gap={6}>
+                    <Flex align="center" gap="xs">
+                      <ScalableIcon icon={IconSparkles} size={16} className="text-chatbox-brand" />
+                      <Text fw={700} size="sm">
+                        {activity.title}
+                      </Text>
+                    </Flex>
+                    <Text size="sm" c="chatbox-secondary">
+                      {activity.subtitle}
+                    </Text>
+                    <Text size="xs" c="chatbox-tertiary">
+                      {activity.prompt}
+                    </Text>
+                  </Stack>
+                </Paper>
+              ))}
+            </Flex>
+          )}
         </Stack>
 
         <Stack gap="sm">

@@ -30,6 +30,7 @@ ENV PORT="3000"
 
 COPY server ./server
 COPY --from=build /app/release/app/dist/renderer ./release/app/dist/renderer
+COPY --from=build /app/src/shared/chatbridge/approvedCatalogSnapshots.json ./src/shared/chatbridge/approvedCatalogSnapshots.json
 
 EXPOSE 3000
 

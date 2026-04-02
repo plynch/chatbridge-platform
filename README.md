@@ -9,6 +9,14 @@ This is the repository for the Chatbox Community Edition, open-sourced under the
 
 We regularly sync code from the pro repo to this repo, and vice versa.
 
+## ChatBridge Docs
+
+This fork is being used as the ChatBridge platform shell for the Gauntlet week 7 project.
+
+- [Local setup](./docs/chatbridge-local-setup.md)
+- [Architecture overview](./docs/chatbridge-architecture.md)
+- [Plugin API](./docs/chatbridge-plugin-api.md)
+
 ### Download for Desktop
 
 <table style="width: 100%">

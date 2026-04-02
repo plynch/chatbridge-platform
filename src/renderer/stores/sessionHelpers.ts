@@ -600,6 +600,12 @@ export function initEmptyChatSession(): Omit<Session, 'id'> {
   if (settings.defaultPrompt) {
     newSession.messages.push(createMessage('system', settings.defaultPrompt || defaults.getDefaultPrompt()))
   }
+  newSession.messages.push(
+    createMessage(
+      'assistant',
+      "Hi! I'm ChatBridge. You can choose Chess, Vocab Builder, or Math Defender. The activity cards below make it easy to start."
+    )
+  )
   return newSession
 }
 

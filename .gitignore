@@ -118,6 +118,7 @@ build-web.sh
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+.agents/
 .pnpm-debug.log*
 
 # local env files

@@ -1,0 +1,95 @@
+[
+  {
+    "id": "chess",
+    "name": "Chess",
+    "description": "Play a game, analyze a position, and hand results back to chat.",
+    "version": "0.1.0",
+    "authType": "external-public",
+    "localUrl": "http://localhost:3201",
+    "productionUrl": "https://chatbridge-plugin-chess-staging-production.up.railway.app",
+    "suggestedDockHeight": 720,
+    "presentation": {
+      "launchLabel": "Play Chess",
+      "iconLabel": "CH",
+      "iconBackground": "linear-gradient(145deg, #f7d68a 0%, #b7823d 100%)",
+      "iconForeground": "#2a1808"
+    },
+    "toolDiscoveryEnabled": true,
+    "tools": [
+      {
+        "name": "chess_start_game",
+        "description": "Open the Chess app when the student specifically wants to play or analyze chess.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "type": "string",
+              "enum": ["play", "analyze"]
+            },
+            "color": {
+              "type": "string",
+              "enum": ["white", "black", "random"]
+            },
+            "resume": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "vocab-builder",
+    "name": "Vocab Builder",
+    "description": "Practice science vocabulary and create study reminders.",
+    "version": "0.1.0",
+    "authType": "external-authenticated",
+    "localUrl": "http://localhost:3202",
+    "productionUrl": "https://chatbridge-vocab-staging-production.up.railway.app",
+    "suggestedDockHeight": 420,
+    "presentation": {
+      "launchLabel": "Study Vocab",
+      "iconLabel": "VB",
+      "iconBackground": "linear-gradient(145deg, #d6efd4 0%, #4c8f5d 100%)",
+      "iconForeground": "#16311b"
+    },
+    "toolDiscoveryEnabled": true,
+    "tools": [
+      {
+        "name": "vocab_builder_start_session",
+        "description": "Open Vocab Builder immediately. The app will ask what to study inside the workspace.",
+        "parameters": {
+          "type": "object",
+          "properties": {}
+        }
+      }
+    ]
+  },
+  {
+    "id": "math-defender",
+    "name": "Math Defender",
+    "description": "Launch a fast-paced math challenge and report the result back to chat.",
+    "version": "0.1.0",
+    "authType": "external-authenticated",
+    "localUrl": "http://localhost:3203",
+    "productionUrl": "https://chatbridge-math-defender-staging-production.up.railway.app",
+    "suggestedDockHeight": 560,
+    "presentation": {
+      "launchLabel": "Math Defender",
+      "iconLabel": "MD",
+      "iconBackground": "linear-gradient(145deg, #dbe7ff 0%, #5f7cff 100%)",
+      "iconForeground": "#101d52"
+    },
+    "toolDiscoveryEnabled": true,
+    "tools": [
+      {
+        "name": "math_defender_start_run",
+        "description": "Open Math Defender when the student wants a fast-paced math game. The game lets the student choose addition, subtraction, multiplication, or division inside the workspace.",
+        "parameters": {
+          "type": "object",
+          "properties": {}
+        }
+      }
+    ]
+  }
+]

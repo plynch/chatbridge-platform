@@ -437,7 +437,7 @@ const ImportExportDataSection = () => {
         )}
         {[
           { label: t('Settings'), value: ExportDataItem.Setting },
-          { label: t('API KEY & License'), value: ExportDataItem.Key },
+          { label: t('API Keys & Accounts'), value: ExportDataItem.Key },
           { label: t('Chat History'), value: ExportDataItem.Conversations },
           { label: t('My Copilots'), value: ExportDataItem.Copilot },
         ].map(({ label, value }) => (

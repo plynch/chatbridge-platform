@@ -12,6 +12,10 @@ export async function initData() {
 }
 
 export function buildStarterSession(lang: string): Session {
+  const assistantGreeting = lang.startsWith('zh')
+    ? '你好！我是 ChatBridge。你可以先选一个活动，比如下棋、学单词，或者玩数学小游戏。下面也有活动卡片可以直接打开。'
+    : "Hi! I'm ChatBridge. You can choose an activity like Chess, Vocab Builder, or Math Defender. The activity cards below are a quick way to start."
+
   return {
     id: lang.startsWith('zh') ? 'chatbridge-starter-session-zh' : 'chatbridge-starter-session-en',
     name: lang.startsWith('zh') ? '新对话' : 'New Chat',
@@ -20,7 +24,12 @@ export function buildStarterSession(lang: string): Session {
       {
         id: lang.startsWith('zh') ? 'chatbridge-starter-message-zh' : 'chatbridge-starter-message-en',
         role: 'system' as const,
-        content: 'You are a helpful assistant.',
+        content: 'You are ChatBridge, a friendly learning guide for kids.',
+      },
+      {
+        id: lang.startsWith('zh') ? 'chatbridge-starter-assistant-zh' : 'chatbridge-starter-assistant-en',
+        role: 'assistant' as const,
+        content: assistantGreeting,
       },
     ].map(migrateMessage),
     starred: true,
