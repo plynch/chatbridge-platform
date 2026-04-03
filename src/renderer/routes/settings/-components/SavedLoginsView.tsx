@@ -1,6 +1,6 @@
 import { Alert, Badge, Box, Button, Group, Paper, Stack, Text, ThemeIcon, Title } from '@mantine/core'
 import { IconAlertCircle, IconBrandGoogle, IconBrandWindows, IconLink, IconLinkOff, IconSparkles } from '@tabler/icons-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
 import { add as addToast } from '@/stores/toastActions'
 
@@ -57,15 +57,6 @@ function getStatusTone(status: ProviderConnectionStatus) {
 export default function SavedLoginsView() {
   const [providers, setProviders] = useState<SavedLoginProvider[]>([])
   const [pageError, setPageError] = useState<string | null>(null)
-  const popupWatchRef = useRef<number | null>(null)
-
-  const clearPopupWatch = useCallback(() => {
-    if (popupWatchRef.current) {
-      window.clearInterval(popupWatchRef.current)
-      popupWatchRef.current = null
-    }
-  }, [])
-
   const refreshProviders = useCallback(async () => {
     setPageError(null)
 
@@ -90,46 +81,33 @@ export default function SavedLoginsView() {
   }, [refreshProviders])
 
   useEffect(() => {
-    function handleGoogleAuthMessage(event: MessageEvent<unknown>) {
-      if (event.origin !== window.location.origin) {
-        return
-      }
-      if (!event.data || typeof event.data !== 'object' || !('type' in event.data)) {
-        return
-      }
+    const currentUrl = new URL(window.location.href)
+    const authState = currentUrl.searchParams.get('googleAuth')
+    if (!authState) {
+      return
+    }
 
-      const message = event.data as { type?: string; payload?: { status?: string; message?: string } }
-      if (message.type !== 'chatbridge.google.auth.result') {
-        return
-      }
+    currentUrl.searchParams.delete('googleAuth')
+    window.history.replaceState({}, '', `${currentUrl.pathname}${currentUrl.search}${currentUrl.hash}`)
 
-      clearPopupWatch()
+    if (authState === 'connected') {
+      addToast('Google saved in platform logins.')
+      void refreshProviders()
+      return
+    }
 
-      if (message.payload?.status === 'connected') {
-        addToast('Google saved in platform logins.')
-        void refreshProviders()
-        return
-      }
-
-      setProviders((current) =>
-        current.map((provider) =>
-          provider.id === 'google'
-            ? {
-                ...provider,
-                status: 'error',
-                message: message.payload?.message || 'Google sign-in failed.',
-              }
-            : provider
-        )
+    setProviders((current) =>
+      current.map((provider) =>
+        provider.id === 'google'
+          ? {
+              ...provider,
+              status: 'error',
+              message: 'Google sign-in failed.',
+            }
+          : provider
       )
-    }
-
-    window.addEventListener('message', handleGoogleAuthMessage)
-    return () => {
-      window.removeEventListener('message', handleGoogleAuthMessage)
-      clearPopupWatch()
-    }
-  }, [clearPopupWatch, refreshProviders])
+    )
+  }, [refreshProviders])
 
   const connectProvider = useCallback(
     (provider: SavedLoginProvider) => {
@@ -137,7 +115,6 @@ export default function SavedLoginsView() {
         return
       }
 
-      clearPopupWatch()
       setProviders((current) =>
         current.map((entry) =>
           entry.id === provider.id
@@ -149,44 +126,11 @@ export default function SavedLoginsView() {
             : entry
         )
       )
-
-      const popup = window.open(provider.actionStartPath, `chatbridge-${provider.id}-auth`, 'width=520,height=720')
-
-      if (!popup) {
-        setProviders((current) =>
-          current.map((entry) =>
-            entry.id === provider.id
-              ? {
-                  ...entry,
-                  status: 'error',
-                  message: 'Popup blocked. Allow popups and try again.',
-                }
-              : entry
-          )
-        )
-        return
-      }
-
-      popupWatchRef.current = window.setInterval(() => {
-        if (!popup.closed) {
-          return
-        }
-
-        clearPopupWatch()
-        setProviders((current) =>
-          current.map((entry) =>
-            entry.id === provider.id && entry.status === 'connecting'
-              ? {
-                  ...entry,
-                  status: 'error',
-                  message: `${provider.name} sign-in was closed before it finished.`,
-                }
-              : entry
-          )
-        )
-      }, 500)
+      const authUrl = new URL(provider.actionStartPath, window.location.origin)
+      authUrl.searchParams.set('returnTo', `${window.location.pathname}${window.location.search}`)
+      window.location.assign(authUrl.toString())
     },
-    [clearPopupWatch]
+    []
   )
 
   const disconnectProvider = useCallback(async (provider: SavedLoginProvider) => {

@@ -573,34 +573,10 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
     clearGoogleAuthWatch()
     setPlatformGoogleStatus('connecting')
     broadcastGoogleStatus('connecting')
-
-    const popup = window.open(
-      `/api/google/start?appOrigin=${encodeURIComponent(window.location.origin)}`,
-      'chatbridge-google-auth',
-      'width=520,height=720'
-    )
-
-    if (!popup) {
-      setPlatformGoogleStatus('error')
-      broadcastGoogleStatus('error', 'Popup blocked. Allow popups and try again.')
-      addToast('Popup blocked. Allow popups and try again.')
-      return
-    }
-
-    googleAuthWatchRef.current = window.setInterval(() => {
-      if (!popup.closed) {
-        return
-      }
-
-      clearGoogleAuthWatch()
-      setPlatformGoogleStatus((current) => {
-        if (current === 'connecting') {
-          broadcastGoogleStatus('error', 'Google connection was closed before it finished.')
-          return 'error'
-        }
-        return current
-      })
-    }, 500)
+    const authUrl = new URL('/api/google/start', window.location.origin)
+    authUrl.searchParams.set('appOrigin', window.location.origin)
+    authUrl.searchParams.set('returnTo', `${window.location.pathname}${window.location.search}`)
+    window.location.assign(authUrl.toString())
   }, [broadcastGoogleStatus, clearGoogleAuthWatch])
 
   useEffect(() => {

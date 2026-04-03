@@ -689,8 +689,25 @@ function buildGoogleAuthUrl(req, appOrigin) {
   }
 }
 
+function sanitizeReturnToPath(value) {
+  if (typeof value !== 'string' || !value.startsWith('/')) {
+    return null
+  }
+
+  try {
+    const parsed = new URL(value, 'http://chatbridge.local')
+    if (parsed.origin !== 'http://chatbridge.local') {
+      return null
+    }
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`
+  } catch {
+    return null
+  }
+}
+
 async function handleGoogleAuthStart(req, res, url) {
   const appOrigin = url.searchParams.get('appOrigin') || ''
+  const returnTo = sanitizeReturnToPath(url.searchParams.get('returnTo'))
   if (!(await isAllowedPluginOrigin(appOrigin, getRequestOrigin(req), { allowPlatformOrigin: true }))) {
     return sendJson(res, 400, { error: 'Missing or invalid app origin' })
   }
@@ -725,6 +742,7 @@ async function handleGoogleAuthStart(req, res, url) {
     {
       state,
       appOrigin,
+      returnTo,
       shellUid: shellSession?.uid || null,
       createdAt: Date.now(),
     },
@@ -814,15 +832,19 @@ async function handleGoogleAuthCallback(req, res, url) {
     clearCookie(res, req, GOOGLE_STATE_COOKIE)
 
     const targetOrigin = storedState.appOrigin
+    const returnTo = sanitizeReturnToPath(storedState.returnTo)
+    const redirectTarget = returnTo ? `${returnTo}${returnTo.includes('?') ? '&' : '?'}googleAuth=connected` : null
     const html = `<!doctype html>
 <html>
   <body>
     <script>
       const message = { type: 'chatbridge.google.auth.result', payload: { status: 'connected' } };
-      if (window.opener) {
+      if (${JSON.stringify(Boolean(redirectTarget))}) {
+        window.location.replace(${JSON.stringify(redirectTarget)});
+      } else if (window.opener) {
         window.opener.postMessage(message, ${JSON.stringify(targetOrigin)});
+        window.close();
       }
-      window.close();
     </script>
     <p>Google Calendar connected. You can close this window.</p>
   </body>
@@ -832,13 +854,18 @@ async function handleGoogleAuthCallback(req, res, url) {
     console.error('[google-oauth] callback failed', error)
     clearCookie(res, req, GOOGLE_STATE_COOKIE)
     const targetOrigin = storedState.appOrigin
+    const returnTo = sanitizeReturnToPath(storedState.returnTo)
+    const redirectTarget = returnTo ? `${returnTo}${returnTo.includes('?') ? '&' : '?'}googleAuth=error` : null
     const html = `<!doctype html>
 <html>
   <body>
     <script>
       const message = { type: 'chatbridge.google.auth.result', payload: { status: 'error', message: 'Google connection failed.' } };
-      if (window.opener) {
+      if (${JSON.stringify(Boolean(redirectTarget))}) {
+        window.location.replace(${JSON.stringify(redirectTarget)});
+      } else if (window.opener) {
         window.opener.postMessage(message, ${JSON.stringify(targetOrigin)});
+        window.close();
       }
     </script>
     <p>Google connection failed. You can close this window.</p>
