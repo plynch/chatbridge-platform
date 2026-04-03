@@ -100,22 +100,16 @@ Start here:
 - [ChatBridge plugin API](./docs/chatbridge-plugin-api.md)
 - [Local setup](./docs/chatbridge-local-setup.md)
 
-Project-facing design and submission docs:
+This repo's authoritative ChatBridge docs are the files above.
 
-- [Plugin system design](../PLUGIN_SYSTEM_DESIGN.md)
-- [Demo script](../DEMO_SCRIPT.md)
-- [AI cost analysis](../AI_COST_ANALYSIS.md)
+For the early submission, the full submission bundle also includes:
 
-Specs used during implementation:
+- a plugin system design document
+- a 3-5 minute demo script
+- an AI cost analysis
+- implementation specs for the platform, auth model, session lifecycle, and the three example apps
 
-- [Platform contract spec](../specs/platform-contract.md)
-- [Auth capabilities spec](../specs/auth-capabilities.md)
-- [Session lifecycle spec](../specs/session-lifecycle.md)
-- [Platform UI shell spec](../specs/platform-ui-shell.md)
-- [Developer workflow spec](../specs/developer-workflow.md)
-- [Chess spec](../specs/chess.md)
-- [Vocab Builder spec](../specs/vocab-builder.md)
-- [Math Defender spec](../specs/math-defender.md)
+Those submission artifacts were written in the top-level planning workspace used during the build, so they are not linked here as repository-relative files.
 
 ## Related Repos
 
@@ -152,5 +146,5 @@ If you are reviewing this repo for early submission, the most important files ar
 - this README
 - [docs/chatbridge-architecture.md](./docs/chatbridge-architecture.md)
 - [docs/chatbridge-plugin-api.md](./docs/chatbridge-plugin-api.md)
-- [../PLUGIN_SYSTEM_DESIGN.md](../PLUGIN_SYSTEM_DESIGN.md)
-- [../DEMO_SCRIPT.md](../DEMO_SCRIPT.md)
+- [docs/chatbridge-local-setup.md](./docs/chatbridge-local-setup.md)
+- [docs/README.md](./docs/README.md)
