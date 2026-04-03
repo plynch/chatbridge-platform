@@ -58,6 +58,87 @@ Instead, the trust model is:
 
 This means the current MVP is closer to an **approved catalog** than an open marketplace. That is the safest version of “third-party app integration” for this sprint and for a K-12 setting.
 
+## Why These Problems Are Actually Hard
+
+The case study names two challenge categories directly: trust and safety, and communication and state. The hard part is not noticing those categories. The hard part is that the obvious solutions in each category create new failure modes.
+
+### Trust and safety root causes
+
+The main trust problem is that a chatbot platform is being asked to embed code it does not own.
+
+That creates several concrete failure modes:
+
+- post-approval content drift if an app changes after review
+- permission drift if an app can silently start asking for more data or broader provider access
+- data exposure if an app receives raw provider tokens directly
+- prompt injection or misleading completion text if the platform blindly trusts app-reported text
+- confusing safety boundaries if iframe isolation is treated as content review
+
+The core architectural tension is:
+
+- an open marketplace is easier for developers
+- but a K-12 product needs a much stronger review and publication boundary
+
+### Communication and state root causes
+
+The communication problem is not just "apps and chat need to talk." The deeper problem is that the chatbot and the app operate on different clocks and different state models.
+
+Concrete failure modes include:
+
+- race conditions if `tool.invoke` arrives before the app is ready
+- stuck UI if a generation keeps retrying tool calls instead of failing clearly
+- stale context if the chatbot sees an old app summary instead of the latest game or study state
+- over-coupling if the platform tries to mirror every internal app variable
+- under-coupling if the chatbot only learns that "the app completed" and nothing about what happened during the activity
+
+The core architectural tension is:
+
+- mirroring full app state makes the chatbot more informed
+- but it also increases complexity, privacy risk, and synchronization bugs
+
+## Approaches Considered and Why We Chose This One
+
+### 1. Mutable third-party production URLs vs platform-hosted reviewed snapshots
+
+We considered two production models:
+
+1. let approved apps run from their own live production URLs
+2. serve reviewed app snapshots from the platform itself
+
+Running from third-party live URLs is simpler operationally and feels more "open." It also creates the exact K-12 failure mode we were warned about: an app can be approved once, then later change or get hacked while keeping the same URL.
+
+That is why production now uses platform-hosted reviewed snapshots. The app developer can still build independently, but publication to students only happens after review and promotion of a specific version. This is a deliberate tradeoff:
+
+- less developer freedom in production
+- much stronger safety and auditability for children
+
+### 2. Full mirrored app state vs structured bridge summaries
+
+We also considered two state models:
+
+1. the platform mirrors the app's full internal state tree
+2. the app owns live state and publishes structured updates through a narrow bridge
+
+Full mirrored state sounds attractive for the chess use case because the chatbot could theoretically see everything. In practice it creates a fragile distributed system:
+
+- more synchronization bugs
+- more data copied across trust boundaries
+- more app-specific complexity in the platform
+
+We chose the structured bridge model instead. Apps keep their own live runtime state. The platform stores session metadata, summaries, and completion payloads. For Chess, that means the platform receives move history, FEN, turn, and difficulty, but not the entire board implementation. This gives the chatbot enough context to answer "what should I do here?" without turning the platform into a second chess engine.
+
+### 3. Self-serve automatic publication vs approval-based registration
+
+We also considered whether third-party registration should publish directly into the runtime catalog.
+
+Automatic publication is better for ecosystem growth, but it weakens the exact review boundary the case study tells us to take seriously. So the current architecture is:
+
+- self-serve at intake
+- approval-based at review
+- snapshot-based at publication
+
+That is weaker than an open app store, but stronger for a child-safety-first platform.
+
 ## Registration Model
 
 ### Current workflow

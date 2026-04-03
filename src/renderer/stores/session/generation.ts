@@ -118,7 +118,7 @@ export async function generate(
   const globalSettings = settingsStore.getState().getSettings()
   const configs = await platform.getConfig()
   if (!session || !settings) {
-    return
+    throw new Error('ChatBridge could not load the current session.')
   }
 
   // Track generation event
@@ -153,7 +153,7 @@ export async function generate(
   let targetMsgIx = messages.findIndex((m) => m.id === targetMsg.id)
   if (targetMsgIx <= 0) {
     if (!session.threads) {
-      return
+      throw new Error('ChatBridge could not find the pending assistant message.')
     }
     for (const t of session.threads) {
       messages = t.messages
@@ -163,7 +163,7 @@ export async function generate(
       }
     }
     if (targetMsgIx <= 0) {
-      return
+      throw new Error('ChatBridge could not find the pending assistant message.')
     }
   }
 

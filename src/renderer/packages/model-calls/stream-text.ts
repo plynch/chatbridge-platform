@@ -334,6 +334,8 @@ export async function streamText(
 
     console.debug('tools', tools)
 
+    const hasTools = Object.keys(tools).length > 0
+
     result = await model.chat(coreMessages, {
       sessionId,
       signal: controller.signal,
@@ -341,6 +343,7 @@ export async function streamText(
       onStatusChange: params.onStatusChange,
       providerOptions: params.providerOptions,
       tools,
+      maxSteps: hasTools ? 4 : undefined,
     })
 
     return { result, coreMessages }

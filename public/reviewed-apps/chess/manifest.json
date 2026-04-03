@@ -10,25 +10,10 @@
   "tools": [
     {
       "name": "chess_start_game",
-      "description": "Open the Chess app when the student specifically wants to play or analyze chess.",
+      "description": "Open the Chess app immediately when the student wants to play chess. The app will handle side and difficulty inside the workspace.",
       "parameters": {
         "type": "object",
         "properties": {
-          "mode": {
-            "type": "string",
-            "enum": [
-              "play",
-              "analyze"
-            ]
-          },
-          "color": {
-            "type": "string",
-            "enum": [
-              "white",
-              "black",
-              "random"
-            ]
-          },
           "resume": {
             "type": "boolean"
           }
