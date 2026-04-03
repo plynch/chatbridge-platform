@@ -426,27 +426,30 @@ async function verifyFirebaseIdToken(idToken) {
 }
 
 function getShellSession(req) {
+  const googleTokens = getEncryptedCookie(req, GOOGLE_TOKEN_COOKIE)
+  const providerBackedSession = buildProviderBackedShellSession('google', googleTokens)
+  if (providerBackedSession?.uid) {
+    return providerBackedSession
+  }
+
   const session = getEncryptedCookie(req, SHELL_SESSION_COOKIE)
   if (session?.uid) {
     return session
   }
 
-  const googleTokens = getEncryptedCookie(req, GOOGLE_TOKEN_COOKIE)
-  return buildProviderBackedShellSession('google', googleTokens)
+  return null
 }
 
 function ensureShellSession(req, res) {
-  const explicitSession = getEncryptedCookie(req, SHELL_SESSION_COOKIE)
-  if (explicitSession?.uid) {
-    return explicitSession
-  }
-
   const derivedSession = getShellSession(req)
   if (!derivedSession) {
     return null
   }
 
-  setEncryptedCookie(res, req, SHELL_SESSION_COOKIE, derivedSession, 60 * 60 * 24 * 7)
+  const explicitSession = getEncryptedCookie(req, SHELL_SESSION_COOKIE)
+  if (!explicitSession?.uid || explicitSession.uid !== derivedSession.uid) {
+    setEncryptedCookie(res, req, SHELL_SESSION_COOKIE, derivedSession, 60 * 60 * 24 * 7)
+  }
   return derivedSession
 }
 

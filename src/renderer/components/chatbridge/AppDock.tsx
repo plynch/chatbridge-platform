@@ -103,7 +103,6 @@ async function verifyRemoteManifestSnapshot(manifest: NonNullable<ReturnType<typ
 export default function AppDock({ sessionId, showStarterChips = false }: AppDockProps) {
   const navigate = useNavigate()
   const iframeRef = useRef<HTMLIFrameElement>(null)
-  const appSessionTokenRef = useRef<{ key: string; token: string } | null>(null)
   const pendingGoogleAuthRef = useRef<{ appId: string; requestId: string } | null>(null)
   const googleAuthWatchRef = useRef<number | null>(null)
   const [iframeNonce, setIframeNonce] = useState(0)
@@ -224,11 +223,6 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
       throw new Error('No active app session is available.')
     }
 
-    const tokenKey = `${activeManifest.id}:${activeSession.appSessionId}:${activeManifest.version}`
-    if (appSessionTokenRef.current?.key === tokenKey) {
-      return appSessionTokenRef.current.token
-    }
-
     const response = await fetch('/api/chatbridge/app-session-token', {
       method: 'POST',
       credentials: 'include',
@@ -248,11 +242,6 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
 
     if (!response.ok || !payload.token) {
       throw new Error(payload.error || 'Failed to authorize app session.')
-    }
-
-    appSessionTokenRef.current = {
-      key: tokenKey,
-      token: payload.token,
     }
 
     return payload.token
