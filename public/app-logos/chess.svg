@@ -1,0 +1,15 @@
+<svg width="200" height="200" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="200" height="200" rx="48" fill="url(#bg)"/>
+  <rect x="28" y="28" width="144" height="144" rx="34" fill="#FFF4D7"/>
+  <rect x="44" y="44" width="112" height="112" rx="24" fill="#C49342"/>
+  <path d="M111.679 59.9999C101.938 59.9999 94.9358 69.0904 98.5224 77.9436C100.105 81.8513 97.5322 86.2797 93.4268 87.2471L80.7057 90.2444C71.4415 92.4276 64.8891 100.583 64.7392 110.1L63.9998 157H136L135.261 111.52C135.103 101.802 128.305 93.5513 118.79 91.6052L107.572 89.3112C103.289 88.4352 100.441 84.1017 101.705 79.9115L102.034 78.8218C104.837 69.5308 97.8822 59.9999 88.1775 59.9999H111.679Z" fill="#2C1D0F"/>
+  <path d="M84 105C88.6667 111.667 99.2 123.2 104 125.5C108.8 127.8 117.333 122.792 121 120" stroke="#F7D583" stroke-width="8" stroke-linecap="round"/>
+  <circle cx="116" cy="72" r="8" fill="#FFF4D7"/>
+  <rect x="70" y="150" width="60" height="10" rx="5" fill="#6B4821"/>
+  <defs>
+    <linearGradient id="bg" x1="22" y1="14" x2="176" y2="184" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F8DD8F"/>
+      <stop offset="1" stop-color="#BA8336"/>
+    </linearGradient>
+  </defs>
+</svg>

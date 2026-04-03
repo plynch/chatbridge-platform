@@ -1,4 +1,5 @@
 export type ChatbridgeAppAuthType = 'internal' | 'external-public' | 'external-authenticated'
+export type ChatbridgeAppRuntime = 'bundled' | 'remote'
 
 export type ChatbridgeToolSchema = {
   name: string
@@ -11,22 +12,61 @@ export type ChatbridgeAppPresentation = {
   iconLabel?: string
   iconBackground?: string
   iconForeground?: string
+  categoryLabel?: string
   artworkPath?: string
   artworkAlt?: string
 }
 
-export type ChatbridgeApprovedAppManifest = {
+export type ChatbridgePlatformCapability = 'google-calendar.create-reminder'
+export type ChatbridgeRegistrationStatus = 'pending' | 'approved' | 'rejected'
+export type ChatbridgeRegistrationEnvironment = 'staging' | 'production'
+
+export type ChatbridgeApprovedCatalogSnapshot = {
   id: string
   name: string
   description: string
   version: string
+  runtime: ChatbridgeAppRuntime
   authType: ChatbridgeAppAuthType
-  entryUrl: string
-  origin: string
-  allowedOrigins: string[]
+  authProviders?: ChatbridgeAuthProvider[]
+  allowedCapabilities?: ChatbridgePlatformCapability[]
+  localUrl: string
+  productionUrl?: string
   suggestedDockHeight: number
   presentation?: ChatbridgeAppPresentation
   tools: ChatbridgeToolSchema[]
+}
+
+export type ChatbridgeApprovedAppManifest = Omit<ChatbridgeApprovedCatalogSnapshot, 'localUrl' | 'productionUrl'> & {
+  entryUrl: string
+  origin: string
+  allowedOrigins: string[]
+}
+
+export type ChatbridgeRegistrationCandidateManifest = Omit<ChatbridgeApprovedAppManifest, 'allowedOrigins'> & {
+  allowedOrigins?: string[]
+}
+
+export type ChatbridgeRegistrationSubmission = {
+  manifestUrl: string
+  requestedEnvironment?: ChatbridgeRegistrationEnvironment
+  submitterName?: string
+  submitterEmail?: string
+  notes?: string
+}
+
+export type ChatbridgeRegistrationRecord = {
+  id: string
+  status: ChatbridgeRegistrationStatus
+  createdAt: string
+  updatedAt: string
+  manifestUrl: string
+  requestedEnvironment: ChatbridgeRegistrationEnvironment
+  manifest: ChatbridgeRegistrationCandidateManifest
+  submitterName?: string
+  submitterEmail?: string
+  notes?: string
+  reviewNotes?: string
 }
 
 export type ChatbridgeAppSessionStatus = 'idle' | 'ready' | 'active' | 'paused' | 'complete' | 'error'
@@ -51,7 +91,7 @@ export type ChatbridgeAuthStatus = 'disconnected' | 'connecting' | 'connected' |
 
 export type ChatbridgeCapabilityRequest = {
   requestId: string
-  capability: string
+  capability: ChatbridgePlatformCapability
   input?: Record<string, unknown>
 }
 
@@ -92,7 +132,7 @@ export type ChatbridgeCapabilityResultMessage = {
   type: 'capability.result'
   payload: {
     requestId: string
-    capability: string
+    capability: ChatbridgePlatformCapability
     ok: boolean
     data?: Record<string, unknown>
     error?: string

@@ -28,7 +28,10 @@ WORKDIR /app
 ENV NODE_ENV="production"
 ENV PORT="3000"
 
+COPY --from=build /app/package.json ./package.json
+COPY --from=build /app/node_modules ./node_modules
 COPY server ./server
+COPY --from=build /app/public ./public
 COPY --from=build /app/release/app/dist/renderer ./release/app/dist/renderer
 COPY --from=build /app/src/shared/chatbridge/approvedCatalogSnapshots.json ./src/shared/chatbridge/approvedCatalogSnapshots.json
 

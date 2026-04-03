@@ -1,15 +1,22 @@
 import { createReadStream, existsSync, statSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import http from 'node:http'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Readable } from 'node:stream'
+import { createClient } from '@libsql/client'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 const rendererDir = path.resolve(__dirname, '../release/app/dist/renderer')
+const publicDir = path.resolve(__dirname, '../public')
 const approvedCatalogPath = path.resolve(__dirname, '../src/shared/chatbridge/approvedCatalogSnapshots.json')
+const registrationStorageDir = process.env.CHATBRIDGE_REGISTRATION_STORAGE_DIR || path.resolve(__dirname, '../.chatbridge-data')
+const registrationStorePath = path.join(registrationStorageDir, 'registration-requests.json')
+const registrationDatabaseUrl = process.env.CHATBRIDGE_REGISTRATION_DATABASE_URL || ''
+const registrationDatabaseAuthToken = process.env.CHATBRIDGE_REGISTRATION_DATABASE_AUTH_TOKEN || ''
+const registrationAdminToken = process.env.CHATBRIDGE_ADMIN_TOKEN || ''
 const port = Number.parseInt(process.env.PORT || '3000', 10)
 
 await loadLocalEnv()
@@ -35,6 +42,16 @@ const GOOGLE_SCOPES = ['openid', 'email', 'profile', 'https://www.googleapis.com
 const SHELL_SESSION_COOKIE = 'chatbridge_shell_session'
 const GOOGLE_STATE_COOKIE = 'chatbridge_google_oauth_state'
 const GOOGLE_TOKEN_COOKIE = 'chatbridge_google_tokens'
+const APP_SESSION_TOKEN_HEADER = 'x-chatbridge-app-session'
+const REGISTRATION_ALLOWED_AUTH_TYPES = new Set(['external-public', 'external-authenticated'])
+const REGISTRATION_ALLOWED_AUTH_PROVIDERS = new Set(['google', 'microsoft'])
+const REGISTRATION_ALLOWED_CAPABILITIES = new Set(['google-calendar.create-reminder'])
+const APP_SESSION_TOKEN_TTL_MS = 5 * 60 * 1000
+const allowLocalRegistrationFallback =
+  process.env.CHATBRIDGE_ALLOW_LOCAL_REGISTRATION_STORAGE === '1' ||
+  (!process.env.RAILWAY_ENVIRONMENT_NAME && process.env.NODE_ENV !== 'production')
+
+let registrationDbPromise = null
 
 const MIME_TYPES = {
   '.css': 'text/css; charset=utf-8',
@@ -94,6 +111,37 @@ function sendHtml(res, statusCode, html) {
   res.end(html)
 }
 
+function sendOpenCors(res) {
+  res.setHeader('Access-Control-Allow-Origin', '*')
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS')
+}
+
+function normalizeHeaderValue(value) {
+  if (Array.isArray(value)) {
+    return value[0] || ''
+  }
+  return typeof value === 'string' ? value : ''
+}
+
+function safeCompare(expected, provided) {
+  const expectedBuffer = Buffer.from(expected, 'utf8')
+  const providedBuffer = Buffer.from(provided, 'utf8')
+  if (expectedBuffer.length !== providedBuffer.length) {
+    return false
+  }
+  return timingSafeEqual(expectedBuffer, providedBuffer)
+}
+
+function getBearerToken(req) {
+  const authorization = normalizeHeaderValue(req.headers.authorization)
+  if (!authorization.startsWith('Bearer ')) {
+    return null
+  }
+  const token = authorization.slice('Bearer '.length).trim()
+  return token || null
+}
+
 function normalizeOpenRouterBaseUrl(value) {
   if (value === 'https://openrouter.ai') {
     return 'https://openrouter.ai/api/v1'
@@ -108,6 +156,10 @@ function normalizeOpenRouterBaseUrl(value) {
 
 function stripLeadingSlash(value) {
   return value.replace(/^\/+/, '')
+}
+
+function randomId() {
+  return randomBytes(12).toString('hex')
 }
 
 function base64UrlEncode(buffer) {
@@ -185,6 +237,26 @@ function getRequestOrigin(req) {
   return `${protocol}://${req.headers.host || 'localhost'}`
 }
 
+function buildProviderBackedShellSession(provider, providerState) {
+  if (!providerState?.refreshToken) {
+    return null
+  }
+
+  const uid =
+    typeof providerState.uid === 'string' && providerState.uid
+      ? providerState.uid
+      : createHash('sha256').update(`${provider}:${providerState.refreshToken}`).digest('hex')
+
+  return {
+    uid,
+    email: providerState.email || null,
+    displayName: providerState.displayName || null,
+    photoURL: providerState.picture || null,
+    provider,
+    connectedAt: providerState.connectedAt || Date.now(),
+  }
+}
+
 function serializeCookie(name, value, req, overrides = {}) {
   const parts = [`${name}=${encodeURIComponent(value)}`]
   const secure = overrides.secure ?? isSecureRequest(req)
@@ -245,27 +317,38 @@ function setEncryptedCookie(res, req, name, value, maxAgeSeconds, overrides = {}
   )
 }
 
-function isAllowedPluginOrigin(origin) {
+async function getApprovedRemoteOrigins(originBase) {
+  const catalog = await readApprovedCatalog(originBase)
+  return new Set(
+    catalog
+      .filter((entry) => entry.runtime === 'remote')
+      .map((entry) => entry.origin)
+  )
+}
+
+async function isAllowedPluginOrigin(origin, originBase, options = {}) {
   if (!origin) {
     return false
   }
+
   try {
-    const url = new URL(origin)
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-      return false
-    }
-    if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') {
+    const candidate = new URL(origin).origin
+    const platformOrigin = new URL(originBase).origin
+    if (options.allowPlatformOrigin && candidate === platformOrigin) {
       return true
     }
-    return url.hostname.endsWith('.up.railway.app')
+
+    const approvedOrigins = await getApprovedRemoteOrigins(originBase)
+    return approvedOrigins.has(candidate)
   } catch {
     return false
   }
 }
 
-function applyCors(req, res) {
+async function applyCors(req, res) {
   const origin = req.headers.origin
-  if (!origin || !isAllowedPluginOrigin(origin)) {
+  const originBase = getRequestOrigin(req)
+  if (!origin || !(await isAllowedPluginOrigin(origin, originBase))) {
     return false
   }
   res.setHeader('Access-Control-Allow-Origin', origin)
@@ -344,19 +427,57 @@ async function verifyFirebaseIdToken(idToken) {
 
 function getShellSession(req) {
   const session = getEncryptedCookie(req, SHELL_SESSION_COOKIE)
-  if (!session?.uid) {
+  if (session?.uid) {
+    return session
+  }
+
+  const googleTokens = getEncryptedCookie(req, GOOGLE_TOKEN_COOKIE)
+  return buildProviderBackedShellSession('google', googleTokens)
+}
+
+function ensureShellSession(req, res) {
+  const explicitSession = getEncryptedCookie(req, SHELL_SESSION_COOKIE)
+  if (explicitSession?.uid) {
+    return explicitSession
+  }
+
+  const derivedSession = getShellSession(req)
+  if (!derivedSession) {
+    return null
+  }
+
+  setEncryptedCookie(res, req, SHELL_SESSION_COOKIE, derivedSession, 60 * 60 * 24 * 7)
+  return derivedSession
+}
+
+function requireShellSession(req, res) {
+  const session = ensureShellSession(req, res)
+  if (!session) {
+    sendJson(res, 401, { error: 'Save a provider login first' })
     return null
   }
   return session
 }
 
-function requireShellSession(req, res) {
-  const session = getShellSession(req)
-  if (!session) {
-    sendJson(res, 401, { error: 'Sign in to ChatBridge first' })
+function getGoogleTokensForShellSession(req, shellSession) {
+  const tokens = getEncryptedCookie(req, GOOGLE_TOKEN_COOKIE)
+  if (!tokens?.refreshToken || !shellSession?.uid) {
     return null
   }
-  return session
+
+  const normalizedUid =
+    typeof tokens.uid === 'string' && tokens.uid
+      ? tokens.uid
+      : buildProviderBackedShellSession('google', tokens)?.uid
+
+  if (!normalizedUid || normalizedUid !== shellSession.uid) {
+    return null
+  }
+
+  return {
+    ...tokens,
+    uid: normalizedUid,
+  }
 }
 
 async function handleShellSession(req, res) {
@@ -418,7 +539,7 @@ async function handleShellSession(req, res) {
 }
 
 async function handleShellSessionStatus(req, res) {
-  const session = getShellSession(req)
+  const session = ensureShellSession(req, res)
   if (!session) {
     return sendJson(res, 200, { signedIn: false })
   }
@@ -459,7 +580,8 @@ function handlePublicConfig(_req, res) {
 }
 
 function getSavedLoginProviders(req) {
-  const googleTokens = getEncryptedCookie(req, GOOGLE_TOKEN_COOKIE)
+  const shellSession = getShellSession(req)
+  const googleTokens = getGoogleTokensForShellSession(req, shellSession)
   const googleConfigured = isGooglePlatformConfigured()
   const googleConnected = Boolean(googleTokens?.refreshToken)
 
@@ -502,6 +624,7 @@ function getSavedLoginProviders(req) {
 }
 
 function handleAuthProviders(req, res) {
+  ensureShellSession(req, res)
   return sendJson(res, 200, {
     providers: getSavedLoginProviders(req),
   })
@@ -532,7 +655,7 @@ function buildGoogleAuthUrl(req, appOrigin) {
 
 async function handleGoogleAuthStart(req, res, url) {
   const appOrigin = url.searchParams.get('appOrigin') || ''
-  if (!isAllowedPluginOrigin(appOrigin)) {
+  if (!(await isAllowedPluginOrigin(appOrigin, getRequestOrigin(req), { allowPlatformOrigin: true }))) {
     return sendJson(res, 400, { error: 'Missing or invalid app origin' })
   }
 
@@ -553,6 +676,7 @@ async function handleGoogleAuthStart(req, res, url) {
   }
 
   const { state, authUrl } = buildGoogleAuthUrl(req, appOrigin)
+  const shellSession = getShellSession(req)
   setEncryptedCookie(
     res,
     req,
@@ -560,6 +684,7 @@ async function handleGoogleAuthStart(req, res, url) {
     {
       state,
       appOrigin,
+      shellUid: shellSession?.uid || null,
       createdAt: Date.now(),
     },
     60 * 10
@@ -603,12 +728,25 @@ async function handleGoogleAuthCallback(req, res, url) {
     }
 
     const identity = typeof tokenResponse.id_token === 'string' ? decodeJwtPayload(tokenResponse.id_token) : null
+    const providerBackedSession = buildProviderBackedShellSession('google', {
+      uid: identity?.sub || previousTokens?.uid || null,
+      refreshToken,
+      email: identity?.email || previousTokens?.email || null,
+      displayName: identity?.name || previousTokens?.displayName || null,
+      picture: identity?.picture || previousTokens?.picture || null,
+      connectedAt: Date.now(),
+    })
+
+    if (storedState.shellUid && providerBackedSession?.uid && storedState.shellUid !== providerBackedSession.uid) {
+      throw new Error('Google account does not match the current platform session')
+    }
 
     setEncryptedCookie(
       res,
       req,
       GOOGLE_TOKEN_COOKIE,
       {
+        uid: providerBackedSession?.uid || null,
         refreshToken,
         scope: tokenResponse.scope || GOOGLE_SCOPES.join(' '),
         email: identity?.email || null,
@@ -621,6 +759,9 @@ async function handleGoogleAuthCallback(req, res, url) {
         sameSite: 'None',
       }
     )
+    if (providerBackedSession) {
+      setEncryptedCookie(res, req, SHELL_SESSION_COOKIE, providerBackedSession, 60 * 60 * 24 * 7)
+    }
     clearCookie(res, req, GOOGLE_STATE_COOKIE)
 
     const targetOrigin = storedState.appOrigin
@@ -659,8 +800,75 @@ async function handleGoogleAuthCallback(req, res, url) {
 }
 
 async function handleGoogleStatus(req, res) {
-  applyCors(req, res)
-  const tokens = getEncryptedCookie(req, GOOGLE_TOKEN_COOKIE)
+  if (req.method !== 'GET') {
+    res.writeHead(405, { Allow: 'GET' })
+    res.end()
+    return
+  }
+
+  const shellSession = requireShellSession(req, res)
+  if (!shellSession) {
+    return
+  }
+  const tokens = getGoogleTokensForShellSession(req, shellSession)
+  return sendJson(res, 200, {
+    configured: isGooglePlatformConfigured(),
+    connected: Boolean(tokens?.refreshToken),
+    email: tokens?.email || null,
+    displayName: tokens?.displayName || null,
+    picture: tokens?.picture || null,
+  })
+}
+
+async function handleAppSessionToken(req, res) {
+  if (req.method !== 'POST') {
+    res.writeHead(405, { Allow: 'POST' })
+    res.end()
+    return
+  }
+
+  const shellSession = requireShellSession(req, res)
+  if (!shellSession) {
+    return
+  }
+
+  let payload
+  try {
+    const requestBody = await readRequestBody(req)
+    payload = requestBody.length ? JSON.parse(requestBody.toString('utf8')) : {}
+  } catch {
+    return sendJson(res, 400, { error: 'Invalid JSON body' })
+  }
+
+  if (typeof payload.appId !== 'string' || !payload.appId.trim() || typeof payload.appSessionId !== 'string' || !payload.appSessionId.trim()) {
+    return sendJson(res, 400, { error: 'Missing appId or appSessionId.' })
+  }
+
+  const manifest = await getApprovedCatalogEntryById(getRequestOrigin(req), payload.appId.trim())
+  if (!manifest) {
+    return sendJson(res, 404, { error: 'Approved app not found.' })
+  }
+
+  const expiresAt = Date.now() + APP_SESSION_TOKEN_TTL_MS
+  return sendJson(res, 200, {
+    token: buildAppSessionToken(shellSession, manifest, payload.appSessionId.trim()),
+    expiresAt,
+  })
+}
+
+async function handleAppScopedGoogleStatus(req, res) {
+  if (req.method !== 'GET') {
+    res.writeHead(405, { Allow: 'GET' })
+    res.end()
+    return
+  }
+
+  const context = await requireApprovedAppSession(req, res, { requiredAuthProvider: 'google' })
+  if (!context) {
+    return
+  }
+
+  const tokens = getGoogleTokensForShellSession(req, context.shellSession)
   return sendJson(res, 200, {
     configured: isGooglePlatformConfigured(),
     connected: Boolean(tokens?.refreshToken),
@@ -677,7 +885,12 @@ async function handleGoogleDisconnect(req, res) {
     return
   }
 
-  const tokens = getEncryptedCookie(req, GOOGLE_TOKEN_COOKIE)
+  const shellSession = requireShellSession(req, res)
+  if (!shellSession) {
+    return
+  }
+
+  const tokens = getGoogleTokensForShellSession(req, shellSession)
 
   if (tokens?.refreshToken) {
     try {
@@ -695,22 +908,28 @@ async function handleGoogleDisconnect(req, res) {
 
   clearCookie(res, req, GOOGLE_TOKEN_COOKIE)
   clearCookie(res, req, GOOGLE_STATE_COOKIE)
+  if (shellSession.provider === 'google') {
+    clearCookie(res, req, SHELL_SESSION_COOKIE)
+  }
   return sendJson(res, 200, { ok: true, connected: false })
 }
 
 async function handleCalendarCreate(req, res) {
-  if (req.method === 'OPTIONS') {
-    applyCors(req, res)
-    res.writeHead(204)
+  if (req.method !== 'POST') {
+    res.writeHead(405, { Allow: 'POST' })
     res.end()
     return
   }
 
-  if (!applyCors(req, res)) {
-    return sendJson(res, 403, { error: 'Origin not allowed' })
+  const context = await requireApprovedAppSession(req, res, {
+    requiredAuthProvider: 'google',
+    requiredCapability: 'google-calendar.create-reminder',
+  })
+  if (!context) {
+    return
   }
 
-  const tokens = getEncryptedCookie(req, GOOGLE_TOKEN_COOKIE)
+  const tokens = getGoogleTokensForShellSession(req, context.shellSession)
   if (!tokens?.refreshToken) {
     return sendJson(res, 401, { error: 'Google Calendar is not connected' })
   }
@@ -768,11 +987,19 @@ async function handleCalendarCreate(req, res) {
 function getAssetPath(urlPath) {
   const cleanPath = decodeURIComponent(urlPath.split('?')[0])
   const relativePath = stripLeadingSlash(cleanPath || '/')
-  const resolved = path.resolve(rendererDir, relativePath)
-  if (!resolved.startsWith(rendererDir)) {
-    return null
+  const candidateRoots = [rendererDir, publicDir]
+
+  for (const root of candidateRoots) {
+    const resolved = path.resolve(root, relativePath)
+    if (!resolved.startsWith(root)) {
+      continue
+    }
+    if (existsSync(resolved) && statSync(resolved).isFile()) {
+      return resolved
+    }
   }
-  return resolved
+
+  return null
 }
 
 async function readRequestBody(req) {
@@ -844,11 +1071,19 @@ async function serveFile(res, filePath) {
   const ext = path.extname(filePath).toLowerCase()
   const mimeType = MIME_TYPES[ext] || 'application/octet-stream'
   const stat = statSync(filePath)
-  res.writeHead(200, {
+  const headers = {
     'Content-Type': mimeType,
     'Content-Length': stat.size,
     'Cache-Control': ext === '.html' ? 'no-store' : 'public, max-age=31536000, immutable',
-  })
+  }
+
+  const reviewedAppsRoot = path.join(publicDir, 'reviewed-apps')
+  if (filePath.startsWith(reviewedAppsRoot)) {
+    headers['Access-Control-Allow-Origin'] = '*'
+    headers['Cross-Origin-Resource-Policy'] = 'cross-origin'
+  }
+
+  res.writeHead(200, headers)
   createReadStream(filePath).pipe(res)
 }
 
@@ -863,30 +1098,498 @@ async function serveIndex(res) {
   res.end(html)
 }
 
-async function readApprovedCatalog() {
+async function readApprovedCatalog(originBase) {
   const raw = JSON.parse(await readFile(approvedCatalogPath, 'utf8'))
   return raw
     .map((entry) => {
-      const entryUrl = entry.productionUrl || entry.localUrl
-      if (!entryUrl) {
+      const sourceEntryUrl = entry.productionUrl || entry.localUrl
+      if (!sourceEntryUrl) {
         return null
       }
+      const entryUrl = new URL(sourceEntryUrl, originBase).toString()
       const origin = new URL(entryUrl).origin
       return {
         id: entry.id,
         name: entry.name,
         description: entry.description,
         version: entry.version,
+        runtime: entry.runtime,
         authType: entry.authType,
+        authProviders: entry.authProviders || [],
         entryUrl,
         origin,
         allowedOrigins: [origin],
         suggestedDockHeight: entry.suggestedDockHeight,
+        presentation: entry.presentation,
         tools: entry.tools,
         toolDiscoveryEnabled: entry.toolDiscoveryEnabled ?? false,
       }
     })
     .filter(Boolean)
+}
+
+async function getApprovedCatalogEntryById(originBase, appId) {
+  const catalog = await readApprovedCatalog(originBase)
+  return catalog.find((entry) => entry.id === appId) || null
+}
+
+async function getRegistrationDb() {
+  if (!registrationDatabaseUrl) {
+    return null
+  }
+
+  if (!registrationDbPromise) {
+    registrationDbPromise = (async () => {
+      const client = createClient({
+        url: registrationDatabaseUrl,
+        authToken: registrationDatabaseAuthToken || undefined,
+      })
+
+      await client.execute(`
+        CREATE TABLE IF NOT EXISTS chatbridge_registration_state (
+          id INTEGER PRIMARY KEY CHECK (id = 1),
+          payload TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        )
+      `)
+
+      return client
+    })()
+  }
+
+  return registrationDbPromise
+}
+
+function registrationStorageUnavailableError() {
+  return new Error('Registration storage is not configured for this deployment.')
+}
+
+async function readRegistrationRecords() {
+  const db = await getRegistrationDb()
+  if (db) {
+    const result = await db.execute('SELECT payload FROM chatbridge_registration_state WHERE id = 1')
+    const payload = result.rows?.[0]?.payload
+    if (!payload || typeof payload !== 'string') {
+      return []
+    }
+
+    const parsed = JSON.parse(payload)
+    return Array.isArray(parsed) ? parsed : []
+  }
+
+  if (!allowLocalRegistrationFallback) {
+    throw registrationStorageUnavailableError()
+  }
+
+  try {
+    const raw = await readFile(registrationStorePath, 'utf8')
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed : []
+  } catch (error) {
+    if (error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT') {
+      return []
+    }
+    throw error
+  }
+}
+
+async function writeRegistrationRecords(records) {
+  const db = await getRegistrationDb()
+  if (db) {
+    const payload = JSON.stringify(records)
+    const updatedAt = new Date().toISOString()
+    await db.execute({
+      sql: `
+        INSERT INTO chatbridge_registration_state (id, payload, updated_at)
+        VALUES (1, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET payload = excluded.payload, updated_at = excluded.updated_at
+      `,
+      args: [payload, updatedAt],
+    })
+    return
+  }
+
+  if (!allowLocalRegistrationFallback) {
+    throw registrationStorageUnavailableError()
+  }
+
+  await mkdir(registrationStorageDir, { recursive: true })
+  await writeFile(registrationStorePath, `${JSON.stringify(records, null, 2)}\n`, 'utf8')
+}
+
+function sanitizeRegistrationRecord(record) {
+  return {
+    id: record.id,
+    status: record.status,
+    createdAt: record.createdAt,
+    updatedAt: record.updatedAt,
+    manifestUrl: record.manifestUrl,
+    requestedEnvironment: record.requestedEnvironment,
+    manifest: record.manifest,
+  }
+}
+
+function requireRegistrationAdmin(req, res) {
+  if (!registrationAdminToken) {
+    sendJson(res, 503, { error: 'Registration admin access is not configured on this deployment.' })
+    return false
+  }
+
+  const providedToken = getBearerToken(req)
+  if (!providedToken || !safeCompare(registrationAdminToken, providedToken)) {
+    res.setHeader('WWW-Authenticate', 'Bearer realm="ChatBridge Admin"')
+    sendJson(res, 401, { error: 'Admin authorization required.' })
+    return false
+  }
+
+  return true
+}
+
+function buildAppSessionToken(shellSession, manifest, appSessionId) {
+  const now = Date.now()
+  return encryptJson({
+    kind: 'chatbridge-app-session',
+    shellUid: shellSession.uid,
+    appId: manifest.id,
+    appSessionId,
+    manifestVersion: manifest.version,
+    issuedAt: now,
+    expiresAt: now + APP_SESSION_TOKEN_TTL_MS,
+  })
+}
+
+async function requireApprovedAppSession(req, res, options = {}) {
+  const shellSession = requireShellSession(req, res)
+  if (!shellSession) {
+    return null
+  }
+
+  const encodedToken = normalizeHeaderValue(req.headers[APP_SESSION_TOKEN_HEADER])
+  if (!encodedToken) {
+    sendJson(res, 401, { error: 'Missing app session token.' })
+    return null
+  }
+
+  let payload
+  try {
+    payload = decryptJson(encodedToken)
+  } catch {
+    sendJson(res, 401, { error: 'Invalid app session token.' })
+    return null
+  }
+
+  if (
+    payload?.kind !== 'chatbridge-app-session' ||
+    typeof payload.appId !== 'string' ||
+    typeof payload.appSessionId !== 'string' ||
+    typeof payload.manifestVersion !== 'string' ||
+    typeof payload.shellUid !== 'string' ||
+    typeof payload.expiresAt !== 'number'
+  ) {
+    sendJson(res, 401, { error: 'Malformed app session token.' })
+    return null
+  }
+
+  if (payload.expiresAt < Date.now()) {
+    sendJson(res, 401, { error: 'App session token expired.' })
+    return null
+  }
+
+  if (payload.shellUid !== shellSession.uid) {
+    sendJson(res, 403, { error: 'App session token does not belong to the current saved login session.' })
+    return null
+  }
+
+  const manifest = await getApprovedCatalogEntryById(getRequestOrigin(req), payload.appId)
+  if (!manifest || manifest.version !== payload.manifestVersion) {
+    sendJson(res, 403, { error: 'App session token does not match an approved app version.' })
+    return null
+  }
+
+  if (options.requiredAuthProvider && !(manifest.authProviders || []).includes(options.requiredAuthProvider)) {
+    sendJson(res, 403, { error: `${manifest.name} is not approved to use ${options.requiredAuthProvider}.` })
+    return null
+  }
+
+  if (options.requiredCapability && !(manifest.allowedCapabilities || []).includes(options.requiredCapability)) {
+    sendJson(res, 403, { error: `${manifest.name} is not approved to use ${options.requiredCapability}.` })
+    return null
+  }
+
+  return {
+    shellSession,
+    manifest,
+    appSession: payload,
+  }
+}
+
+function isAllowedRegistrationManifestUrl(value) {
+  try {
+    const url = new URL(value)
+    if (url.protocol === 'https:') {
+      return true
+    }
+    if (url.protocol === 'http:' && (url.hostname === 'localhost' || url.hostname === '127.0.0.1')) {
+      return true
+    }
+    return false
+  } catch {
+    return false
+  }
+}
+
+function requireNonEmptyString(value, fieldName) {
+  if (typeof value !== 'string' || !value.trim()) {
+    throw new Error(`Missing ${fieldName}`)
+  }
+  return value.trim()
+}
+
+function normalizeToolSchema(tool, index) {
+  const name = requireNonEmptyString(tool?.name, `tools[${index}].name`)
+  const description = requireNonEmptyString(tool?.description, `tools[${index}].description`)
+  const parameters =
+    tool?.parameters && typeof tool.parameters === 'object' && !Array.isArray(tool.parameters) ? tool.parameters : {}
+
+  return {
+    name,
+    description,
+    parameters,
+  }
+}
+
+function normalizeRemoteRegistrationManifest(manifestUrl, payload) {
+  const id = requireNonEmptyString(payload?.id, 'manifest.id')
+  const name = requireNonEmptyString(payload?.name, 'manifest.name')
+  const description = requireNonEmptyString(payload?.description, 'manifest.description')
+  const version = requireNonEmptyString(payload?.version, 'manifest.version')
+  const runtime = requireNonEmptyString(payload?.runtime, 'manifest.runtime')
+  const authType = requireNonEmptyString(payload?.authType, 'manifest.authType')
+
+  if (runtime !== 'remote') {
+    throw new Error('Only remote third-party apps can use the registration API')
+  }
+
+  if (!REGISTRATION_ALLOWED_AUTH_TYPES.has(authType)) {
+    throw new Error(`Unsupported manifest.authType: ${authType}`)
+  }
+
+  const entryUrl = new URL(requireNonEmptyString(payload?.entryUrl, 'manifest.entryUrl'), manifestUrl).toString()
+  const manifestOrigin = new URL(manifestUrl).origin
+  const entryOrigin = new URL(entryUrl).origin
+
+  if (entryOrigin !== manifestOrigin) {
+    throw new Error('manifest.entryUrl must resolve to the same origin as manifestUrl')
+  }
+
+  const authProviders = Array.isArray(payload?.authProviders) ? payload.authProviders : []
+  for (const provider of authProviders) {
+    if (!REGISTRATION_ALLOWED_AUTH_PROVIDERS.has(provider)) {
+      throw new Error(`Unsupported auth provider: ${provider}`)
+    }
+  }
+
+  const allowedCapabilities = Array.isArray(payload?.allowedCapabilities) ? payload.allowedCapabilities : []
+  for (const capability of allowedCapabilities) {
+    if (!REGISTRATION_ALLOWED_CAPABILITIES.has(capability)) {
+      throw new Error(`Unsupported platform capability: ${capability}`)
+    }
+  }
+
+  const suggestedDockHeight = Number(payload?.suggestedDockHeight)
+  if (!Number.isFinite(suggestedDockHeight) || suggestedDockHeight <= 0) {
+    throw new Error('manifest.suggestedDockHeight must be a positive number')
+  }
+
+  const tools = Array.isArray(payload?.tools) ? payload.tools.map((tool, index) => normalizeToolSchema(tool, index)) : []
+  if (!tools.length) {
+    throw new Error('manifest.tools must include at least one tool')
+  }
+
+  const presentation =
+    payload?.presentation && typeof payload.presentation === 'object' && !Array.isArray(payload.presentation)
+      ? {
+          launchLabel:
+            typeof payload.presentation.launchLabel === 'string' ? payload.presentation.launchLabel.trim() || undefined : undefined,
+          iconLabel:
+            typeof payload.presentation.iconLabel === 'string' ? payload.presentation.iconLabel.trim() || undefined : undefined,
+          iconBackground:
+            typeof payload.presentation.iconBackground === 'string'
+              ? payload.presentation.iconBackground.trim() || undefined
+              : undefined,
+          iconForeground:
+            typeof payload.presentation.iconForeground === 'string'
+              ? payload.presentation.iconForeground.trim() || undefined
+              : undefined,
+          categoryLabel:
+            typeof payload.presentation.categoryLabel === 'string'
+              ? payload.presentation.categoryLabel.trim() || undefined
+              : undefined,
+          artworkPath:
+            typeof payload.presentation.artworkPath === 'string' ? payload.presentation.artworkPath.trim() || undefined : undefined,
+          artworkAlt:
+            typeof payload.presentation.artworkAlt === 'string' ? payload.presentation.artworkAlt.trim() || undefined : undefined,
+        }
+      : undefined
+
+  return {
+    id,
+    name,
+    description,
+    version,
+    runtime: 'remote',
+    authType,
+    authProviders,
+    allowedCapabilities,
+    entryUrl,
+    origin: entryOrigin,
+    allowedOrigins: [entryOrigin],
+    suggestedDockHeight,
+    presentation,
+    tools,
+  }
+}
+
+async function handleRegistrationCollection(req, res) {
+  if (req.method === 'OPTIONS') {
+    sendOpenCors(res)
+    res.writeHead(204)
+    res.end()
+    return
+  }
+
+  if (req.method === 'GET') {
+    if (!requireRegistrationAdmin(req, res)) {
+      return
+    }
+    try {
+      const requests = await readRegistrationRecords()
+      return sendJson(res, 200, { requests })
+    } catch (error) {
+      if (error instanceof Error && error.message === registrationStorageUnavailableError().message) {
+        return sendJson(res, 503, { error: error.message })
+      }
+      throw error
+    }
+  }
+
+  if (req.method !== 'POST') {
+    res.writeHead(405, { Allow: 'GET,POST,OPTIONS' })
+    res.end()
+    return
+  }
+
+  sendOpenCors(res)
+
+  let payload
+  try {
+    const requestBody = await readRequestBody(req)
+    payload = requestBody.length ? JSON.parse(requestBody.toString('utf8')) : {}
+  } catch {
+    return sendJson(res, 400, { error: 'Invalid JSON body' })
+  }
+
+  if (!isAllowedRegistrationManifestUrl(payload?.manifestUrl)) {
+    return sendJson(res, 400, {
+      error: 'manifestUrl must be https, or http on localhost during development',
+    })
+  }
+
+  const requestedEnvironment = payload?.requestedEnvironment === 'production' ? 'production' : 'staging'
+  const submitterName = typeof payload?.submitterName === 'string' ? payload.submitterName.trim() : ''
+  const submitterEmail = typeof payload?.submitterEmail === 'string' ? payload.submitterEmail.trim() : ''
+  const notes = typeof payload?.notes === 'string' ? payload.notes.trim() : ''
+
+  try {
+    const manifestResponse = await fetch(payload.manifestUrl, {
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+    })
+
+    if (!manifestResponse.ok) {
+      return sendJson(res, 400, {
+        error: `Could not fetch manifestUrl (${manifestResponse.status})`,
+      })
+    }
+
+    const manifestPayload = await manifestResponse.json()
+    const normalizedManifest = normalizeRemoteRegistrationManifest(payload.manifestUrl, manifestPayload)
+    const requests = await readRegistrationRecords()
+    const existing = requests.find(
+      (request) =>
+        request.manifestUrl === payload.manifestUrl &&
+        request.manifest?.id === normalizedManifest.id &&
+        request.manifest?.version === normalizedManifest.version &&
+        request.status === 'pending'
+    )
+
+    if (existing) {
+      return sendJson(res, 409, {
+        error: 'A pending registration already exists for this manifest version',
+        request: sanitizeRegistrationRecord(existing),
+      })
+    }
+
+    const now = new Date().toISOString()
+    const record = {
+      id: randomId(),
+      status: 'pending',
+      createdAt: now,
+      updatedAt: now,
+      manifestUrl: payload.manifestUrl,
+      requestedEnvironment,
+      manifest: normalizedManifest,
+      submitterName: submitterName || undefined,
+      submitterEmail: submitterEmail || undefined,
+      notes: notes || undefined,
+    }
+
+    requests.unshift(record)
+    await writeRegistrationRecords(requests)
+    return sendJson(res, 201, { ok: true, request: sanitizeRegistrationRecord(record) })
+  } catch (error) {
+    console.error('[chatbridge-registration] submission failed', error)
+    const message = error instanceof Error ? error.message : 'Registration failed'
+    const statusCode = message === registrationStorageUnavailableError().message ? 503 : 400
+    return sendJson(res, statusCode, { error: message })
+  }
+}
+
+async function handleRegistrationItem(req, res, url) {
+  if (req.method === 'OPTIONS') {
+    sendOpenCors(res)
+    res.writeHead(204)
+    res.end()
+    return
+  }
+
+  if (req.method !== 'GET') {
+    res.writeHead(405, { Allow: 'GET,OPTIONS' })
+    res.end()
+    return
+  }
+
+  if (!requireRegistrationAdmin(req, res)) {
+    return
+  }
+
+  const requestId = url.pathname.split('/').filter(Boolean).at(-1)
+  let requests
+  try {
+    requests = await readRegistrationRecords()
+  } catch (error) {
+    if (error instanceof Error && error.message === registrationStorageUnavailableError().message) {
+      return sendJson(res, 503, { error: error.message })
+    }
+    throw error
+  }
+  const request = requests.find((entry) => entry.id === requestId)
+
+  if (!request) {
+    return sendJson(res, 404, { error: 'Registration request not found' })
+  }
+
+  return sendJson(res, 200, { request })
 }
 
 const server = http.createServer(async (req, res) => {
@@ -917,8 +1620,31 @@ const server = http.createServer(async (req, res) => {
       return handleAuthProviders(req, res)
     }
 
+    if (url.pathname === '/api/chatbridge/registrations') {
+      return await handleRegistrationCollection(req, res)
+    }
+
+    if (url.pathname.startsWith('/api/chatbridge/registrations/')) {
+      return await handleRegistrationItem(req, res, url)
+    }
+
     if (url.pathname === '/api/chatbridge/catalog') {
-      return sendJson(res, 200, { apps: await readApprovedCatalog() })
+      const forwardedProtoHeader = req.headers['x-forwarded-proto']
+      const forwardedProto = Array.isArray(forwardedProtoHeader) ? forwardedProtoHeader[0] : forwardedProtoHeader
+      const protocol = forwardedProto || 'http'
+      return sendJson(res, 200, { apps: await readApprovedCatalog(`${protocol}://${req.headers.host || 'localhost'}`) })
+    }
+
+    if (url.pathname === '/api/chatbridge/app-session-token') {
+      return await handleAppSessionToken(req, res)
+    }
+
+    if (url.pathname === '/api/chatbridge/auth/google/status') {
+      return await handleAppScopedGoogleStatus(req, res)
+    }
+
+    if (url.pathname === '/api/chatbridge/capabilities/google-calendar/create') {
+      return await handleCalendarCreate(req, res)
     }
 
     if (url.pathname === '/api/google/callback') {
@@ -942,7 +1668,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     const assetPath = getAssetPath(url.pathname)
-    if (assetPath && existsSync(assetPath) && statSync(assetPath).isFile()) {
+    if (assetPath) {
       return await serveFile(res, assetPath)
     }
 

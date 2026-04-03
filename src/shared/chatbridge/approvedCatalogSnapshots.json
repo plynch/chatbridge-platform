@@ -1,16 +1,55 @@
 [
   {
+    "id": "calculator",
+    "name": "Calculator",
+    "description": "Solve quick math problems with a simple calculator.",
+    "version": "0.1.0",
+    "runtime": "bundled",
+    "authType": "internal",
+    "authProviders": [],
+    "allowedCapabilities": [],
+    "localUrl": "/embedded/calculator.html",
+    "productionUrl": "/embedded/calculator.html",
+    "suggestedDockHeight": 520,
+    "presentation": {
+      "launchLabel": "Open Calculator",
+      "iconLabel": "C",
+      "categoryLabel": "Tool",
+      "artworkPath": "/app-logos/calculator.svg",
+      "artworkAlt": "Calculator logo",
+      "iconBackground": "linear-gradient(145deg, #f2f4f8 0%, #8ea0b8 100%)",
+      "iconForeground": "#172232"
+    },
+    "toolDiscoveryEnabled": true,
+    "tools": [
+      {
+        "name": "calculator_open",
+        "description": "Open the built-in calculator when the student needs quick arithmetic help.",
+        "parameters": {
+          "type": "object",
+          "properties": {}
+        }
+      }
+    ]
+  },
+  {
     "id": "chess",
     "name": "Chess",
-    "description": "Play a game, analyze a position, and hand results back to chat.",
+    "description": "Play a chess game against the computer.",
     "version": "0.1.0",
+    "runtime": "remote",
     "authType": "external-public",
+    "authProviders": [],
+    "allowedCapabilities": [],
     "localUrl": "http://localhost:3201",
-    "productionUrl": "https://chatbridge-plugin-chess-staging-production.up.railway.app",
+    "productionUrl": "/reviewed-apps/chess/index.html",
     "suggestedDockHeight": 720,
     "presentation": {
       "launchLabel": "Play Chess",
       "iconLabel": "CH",
+      "categoryLabel": "Game",
+      "artworkPath": "/app-logos/chess.svg",
+      "artworkAlt": "Chess logo",
       "iconBackground": "linear-gradient(145deg, #f7d68a 0%, #b7823d 100%)",
       "iconForeground": "#2a1808"
     },
@@ -41,15 +80,21 @@
   {
     "id": "vocab-builder",
     "name": "Vocab Builder",
-    "description": "Practice science vocabulary and create study reminders.",
+    "description": "Learn new science words and review them one at a time.",
     "version": "0.1.0",
+    "runtime": "remote",
     "authType": "external-authenticated",
+    "authProviders": ["google"],
+    "allowedCapabilities": ["google-calendar.create-reminder"],
     "localUrl": "http://localhost:3202",
-    "productionUrl": "https://chatbridge-vocab-staging-production.up.railway.app",
+    "productionUrl": "/reviewed-apps/vocab-builder/index.html",
     "suggestedDockHeight": 420,
     "presentation": {
       "launchLabel": "Study Vocab",
       "iconLabel": "VB",
+      "categoryLabel": "Study",
+      "artworkPath": "/app-logos/vocab-builder.svg",
+      "artworkAlt": "Vocab Builder logo",
       "iconBackground": "linear-gradient(145deg, #d6efd4 0%, #4c8f5d 100%)",
       "iconForeground": "#16311b"
     },
@@ -68,15 +113,21 @@
   {
     "id": "math-defender",
     "name": "Math Defender",
-    "description": "Launch a fast-paced math challenge and report the result back to chat.",
+    "description": "Beat the clock with fast math facts.",
     "version": "0.1.0",
+    "runtime": "remote",
     "authType": "external-authenticated",
+    "authProviders": ["google"],
+    "allowedCapabilities": ["google-calendar.create-reminder"],
     "localUrl": "http://localhost:3203",
-    "productionUrl": "https://chatbridge-math-defender-staging-production.up.railway.app",
+    "productionUrl": "/reviewed-apps/math-defender/index.html",
     "suggestedDockHeight": 560,
     "presentation": {
       "launchLabel": "Math Defender",
       "iconLabel": "MD",
+      "categoryLabel": "Game",
+      "artworkPath": "/app-logos/math-defender.svg",
+      "artworkAlt": "Math Defender logo",
       "iconBackground": "linear-gradient(145deg, #dbe7ff 0%, #5f7cff 100%)",
       "iconForeground": "#101d52"
     },

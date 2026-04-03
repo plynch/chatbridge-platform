@@ -1,13 +1,11 @@
-import type { ChatbridgeApprovedAppManifest } from '@shared/chatbridge/contract'
+import type { ChatbridgeApprovedAppManifest, ChatbridgeApprovedCatalogSnapshot } from '@shared/chatbridge/contract'
 import approvedCatalogSnapshots from '@shared/chatbridge/approvedCatalogSnapshots.json'
 
 export type ApprovedAppCatalogEntry = ChatbridgeApprovedAppManifest & {
   toolDiscoveryEnabled: boolean
 }
 
-type AppRuntimeCatalogEntry = Omit<ApprovedAppCatalogEntry, 'entryUrl' | 'origin' | 'allowedOrigins' | 'toolDiscoveryEnabled'> & {
-  localUrl: string
-  productionUrl?: string
+type AppRuntimeCatalogEntry = ChatbridgeApprovedCatalogSnapshot & {
   toolDiscoveryEnabled?: boolean
 }
 
@@ -19,11 +17,12 @@ function isLocalRuntime() {
 }
 
 function toApprovedEntry(entry: AppRuntimeCatalogEntry): ApprovedAppCatalogEntry | null {
-  const entryUrl = isLocalRuntime() ? entry.localUrl : entry.productionUrl
-  if (!entryUrl) {
+  const selectedEntryUrl = isLocalRuntime() ? entry.localUrl : entry.productionUrl
+  if (!selectedEntryUrl || typeof window === 'undefined') {
     return null
   }
 
+  const entryUrl = new URL(selectedEntryUrl, window.location.origin).toString()
   const origin = new URL(entryUrl).origin
 
   return {

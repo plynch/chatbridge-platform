@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, Divider, Group, Paper, Stack, Text, ThemeIcon, Title } from '@mantine/core'
+import { Alert, Badge, Box, Button, Group, Paper, Stack, Text, ThemeIcon, Title } from '@mantine/core'
 import { IconAlertCircle, IconBrandGoogle, IconBrandWindows, IconLink, IconLinkOff, IconSparkles } from '@tabler/icons-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
@@ -252,7 +252,7 @@ export default function SavedLoginsView() {
       <Stack gap={4}>
         <Title order={4}>Saved Logins</Title>
         <Text c="dimmed" size="sm">
-          Save school-friendly provider logins here once, then let approved apps ask the platform to use them safely.
+          Connect provider accounts once, then let approved apps ask ChatBridge to use them safely.
         </Text>
       </Stack>
 
@@ -262,77 +262,106 @@ export default function SavedLoginsView() {
         </Alert>
       )}
 
-      {sortedProviders.map((provider) => {
-        const Icon = PROVIDER_ICONS[provider.id]
-        const tone = getStatusTone(provider.status)
-        const signedInLabel = provider.account?.displayName || provider.account?.email || null
+      <Stack gap="md" maw={760}>
+        {sortedProviders.map((provider) => {
+          const Icon = PROVIDER_ICONS[provider.id]
+          const tone = getStatusTone(provider.status)
+          const signedInLabel = provider.account?.displayName || provider.account?.email || null
 
-        return (
-          <Paper key={provider.id} withBorder radius="lg" p="lg">
-            <Stack gap="md">
-              <Group justify="space-between" align="flex-start" wrap="nowrap">
-                <Stack gap={6} flex={1}>
-                  <Group gap="sm" wrap="nowrap">
-                    <ThemeIcon size={42} radius="xl" variant="light" color={PROVIDER_COLORS[provider.id]}>
+          return (
+            <Paper key={provider.id} withBorder radius="xl" p="xl">
+              <Stack gap="lg" h="100%">
+                <Group justify="space-between" align="flex-start" wrap="wrap">
+                  <Group gap="md" wrap="nowrap" align="flex-start">
+                    <ThemeIcon size={46} radius="xl" variant="light" color={PROVIDER_COLORS[provider.id]}>
                       <ScalableIcon icon={Icon} size={20} />
                     </ThemeIcon>
-                    <div>
-                      <Group gap="xs">
+                    <Stack gap={6}>
+                      <Group gap="sm" wrap="wrap">
                         <Text fw={700}>{provider.name}</Text>
-                        <Badge variant="light" color={tone.color}>
+                        <Badge
+                          variant="light"
+                          radius="xl"
+                          color={tone.color}
+                          size="lg"
+                          styles={{
+                            root: {
+                              paddingInline: 12,
+                              paddingBlock: 5,
+                            },
+                            label: {
+                              fontSize: 11,
+                              fontWeight: 700,
+                              letterSpacing: '0.03em',
+                            },
+                          }}
+                        >
                           {tone.label}
                         </Badge>
                       </Group>
                       <Text size="sm" c="dimmed">
                         {provider.description}
                       </Text>
-                    </div>
+                    </Stack>
                   </Group>
 
-                  {signedInLabel && provider.status === 'connected' && (
-                    <Text size="sm" fw={600}>
-                      Signed in as {signedInLabel}
+                  {provider.availability === 'planned' ? (
+                    <Button variant="default" disabled radius="xl" size="md">
+                      Coming later
+                    </Button>
+                  ) : provider.status === 'connected' ? (
+                    <Button
+                      variant="default"
+                      radius="xl"
+                      size="md"
+                      leftSection={<ScalableIcon icon={IconLinkOff} size={16} />}
+                      onClick={() => void disconnectProvider(provider)}
+                    >
+                      Sign out
+                    </Button>
+                  ) : (
+                    <Button
+                      radius="xl"
+                      size="md"
+                      leftSection={<ScalableIcon icon={provider.status === 'connecting' ? IconSparkles : IconLink} size={16} />}
+                      loading={provider.status === 'connecting'}
+                      onClick={() => connectProvider(provider)}
+                      disabled={!provider.configured}
+                    >
+                      Sign in
+                    </Button>
+                  )}
+                </Group>
+
+                <Box h={1} bg="var(--mantine-color-gray-2)" />
+
+                <Stack gap="xs" mt="auto">
+                  {signedInLabel && provider.status === 'connected' ? (
+                    <>
+                      <Text size="xs" tt="uppercase" fw={700} c="dimmed">
+                        Connected account
+                      </Text>
+                      <Text size="sm" fw={600}>
+                        {signedInLabel}
+                      </Text>
+                    </>
+                  ) : (
+                    <Text size="sm" c="dimmed">
+                      {provider.availability === 'planned' ? 'Reserved for future school integrations.' : 'No account saved yet.'}
                     </Text>
                   )}
 
-                  {provider.message && <Text size="sm">{provider.message}</Text>}
+                  {provider.message && (
+                    <Text size="sm" c={provider.status === 'error' ? 'red' : 'dimmed'}>
+                      {provider.message}
+                    </Text>
+                  )}
                 </Stack>
-
-                {provider.availability === 'planned' ? (
-                  <Button variant="default" disabled>
-                    Coming later
-                  </Button>
-                ) : provider.status === 'connected' ? (
-                  <Button
-                    variant="default"
-                    leftSection={<ScalableIcon icon={IconLinkOff} size={16} />}
-                    onClick={() => void disconnectProvider(provider)}
-                  >
-                    Sign out
-                  </Button>
-                ) : (
-                  <Button
-                    leftSection={<ScalableIcon icon={provider.status === 'connecting' ? IconSparkles : IconLink} size={16} />}
-                    loading={provider.status === 'connecting'}
-                    onClick={() => connectProvider(provider)}
-                    disabled={!provider.configured}
-                  >
-                    Sign in
-                  </Button>
-                )}
-              </Group>
-
-              <Divider />
-
-              <Text size="sm" c="dimmed">
-                {provider.availability === 'planned'
-                  ? 'This provider is reserved now so platform auth grows by provider, not by one-off app hacks.'
-                  : 'Approved apps can request provider-backed actions through the platform after this login is saved.'}
-              </Text>
-            </Stack>
-          </Paper>
-        )
-      })}
+              </Stack>
+            </Paper>
+          )
+        })}
+      </Stack>
     </Stack>
   )
 }

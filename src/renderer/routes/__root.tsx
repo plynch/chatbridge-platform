@@ -131,6 +131,8 @@ function Root() {
   const { isExceeded, versionLoaded } = useVersion()
   const location = useLocation()
   const isSettingsRoute = location.pathname.startsWith('/settings')
+  const isHomeRoute = location.pathname === '/'
+  const shouldShowSidebarForRoute = !isSettingsRoute && !isHomeRoute
   const spellCheck = useSettingsStore((state) => state.spellCheck)
   const language = useLanguage()
   const initialized = useRef(false)
@@ -248,12 +250,12 @@ function Root() {
       <BackgroundImageOverlay />
       {platform.type === 'desktop' && (getOS() === 'Windows' || getOS() === 'Linux') && <ExitFullscreenButton />}
       <Grid container className="h-full relative z-[1]">
-        {!isSettingsRoute && <Sidebar />}
+        {shouldShowSidebarForRoute && <Sidebar />}
         <Box
           className="h-full w-full"
           sx={{
             flexGrow: 1,
-            ...(!isSettingsRoute && showSidebar
+            ...(shouldShowSidebarForRoute && showSidebar
               ? language === 'ar'
                 ? { paddingRight: { sm: `${sidebarWidth}px` } }
                 : { paddingLeft: { sm: `${sidebarWidth}px` } }

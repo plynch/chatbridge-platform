@@ -189,3 +189,4 @@ storybook-static
 .gstack/
 .worktrees/
 .claude/worktrees/
+.chatbridge-data/

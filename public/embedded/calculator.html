@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Calculator</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family:
+          Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        --bg: #f4efe4;
+        --panel: rgba(255, 252, 246, 0.9);
+        --border: rgba(54, 45, 26, 0.12);
+        --text: #201b12;
+        --muted: #6e6658;
+        --accent: #375f49;
+        --accent-strong: #294636;
+        --key: #fff9f0;
+        --key-strong: #efe5d3;
+        --shadow: 0 20px 50px rgba(45, 33, 13, 0.16);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background:
+          radial-gradient(circle at top, rgba(255, 255, 255, 0.75), transparent 38%),
+          linear-gradient(180deg, #f7f1e6 0%, var(--bg) 100%);
+        color: var(--text);
+      }
+
+      .shell {
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 28px;
+      }
+
+      .calculator {
+        width: min(100%, 420px);
+      }
+
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 28px;
+        box-shadow: var(--shadow);
+        backdrop-filter: blur(12px);
+      }
+
+      .workspace {
+        padding: 22px;
+      }
+
+      .title-row {
+        display: flex;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 12px;
+        margin: 0 0 20px;
+      }
+
+      .title {
+        font-size: clamp(26px, 4vw, 34px);
+        line-height: 1;
+        font-weight: 800;
+        letter-spacing: -0.04em;
+      }
+
+      .display {
+        display: grid;
+        gap: 8px;
+        min-height: 136px;
+        padding: 22px;
+        border-radius: 24px;
+        background: linear-gradient(180deg, rgba(255, 251, 244, 0.98) 0%, rgba(246, 237, 220, 0.98) 100%);
+        border: 1px solid rgba(54, 45, 26, 0.08);
+      }
+
+      .expression {
+        min-height: 22px;
+        text-align: right;
+        font-size: 15px;
+        color: var(--muted);
+      }
+
+      .result {
+        text-align: right;
+        font-size: clamp(42px, 7vw, 72px);
+        line-height: 1;
+        font-weight: 800;
+        letter-spacing: -0.06em;
+        word-break: break-all;
+      }
+
+      .actions {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+        margin-top: 18px;
+      }
+
+      .footer-actions {
+        display: grid;
+        grid-template-columns: 1fr 1.2fr;
+        gap: 12px;
+        margin-top: 16px;
+      }
+
+      button {
+        appearance: none;
+        border: 0;
+        cursor: pointer;
+        font: inherit;
+      }
+
+      .key {
+        min-height: 74px;
+        border-radius: 22px;
+        background: var(--key);
+        color: var(--text);
+        border: 1px solid rgba(54, 45, 26, 0.08);
+        font-size: 24px;
+        font-weight: 700;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+      }
+
+      .key:active {
+        transform: translateY(1px);
+      }
+
+      .key.operator {
+        background: var(--key-strong);
+      }
+
+      .key.accent {
+        background: linear-gradient(180deg, var(--accent) 0%, var(--accent-strong) 100%);
+        color: white;
+      }
+
+      .key.wide {
+        grid-column: span 2;
+      }
+
+      .action-button {
+        width: 100%;
+        min-height: 54px;
+        border-radius: 18px;
+        font-size: 15px;
+        font-weight: 700;
+        background: white;
+        border: 1px solid rgba(54, 45, 26, 0.12);
+      }
+
+      .action-button.primary {
+        background: linear-gradient(180deg, var(--accent) 0%, var(--accent-strong) 100%);
+        color: white;
+      }
+
+      @media (max-width: 860px) {
+        .shell {
+          padding: 16px;
+        }
+      }
+
+      @media (max-width: 640px) {
+        .workspace {
+          padding: 16px;
+        }
+
+        .key {
+          min-height: 62px;
+          font-size: 20px;
+          border-radius: 18px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <div class="calculator">
+        <section class="panel workspace">
+          <div class="title-row">
+            <div class="title">Calculator</div>
+          </div>
+
+          <div class="display">
+            <div class="expression" id="expression"></div>
+            <div class="result" id="result">0</div>
+          </div>
+
+          <div class="actions">
+            <button class="key operator" data-action="clear">AC</button>
+            <button class="key operator" data-action="backspace">⌫</button>
+            <button class="key operator" data-value="%">%</button>
+            <button class="key operator" data-value="/">÷</button>
+
+            <button class="key" data-value="7">7</button>
+            <button class="key" data-value="8">8</button>
+            <button class="key" data-value="9">9</button>
+            <button class="key operator" data-value="*">×</button>
+
+            <button class="key" data-value="4">4</button>
+            <button class="key" data-value="5">5</button>
+            <button class="key" data-value="6">6</button>
+            <button class="key operator" data-value="-">−</button>
+
+            <button class="key" data-value="1">1</button>
+            <button class="key" data-value="2">2</button>
+            <button class="key" data-value="3">3</button>
+            <button class="key operator" data-value="+">+</button>
+
+            <button class="key wide" data-value="0">0</button>
+            <button class="key" data-value=".">.</button>
+            <button class="key accent" data-action="equals">=</button>
+          </div>
+
+          <div class="footer-actions">
+            <button class="action-button" id="clear-button">Clear</button>
+            <button class="action-button primary" id="send-result-bottom">Close Calculator</button>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <script>
+      const expressionEl = document.getElementById('expression')
+      const resultEl = document.getElementById('result')
+      const sendResultBottomButton = document.getElementById('send-result-bottom')
+      const clearButton = document.getElementById('clear-button')
+
+      const searchParams = new URLSearchParams(window.location.search)
+      const chatSessionId = searchParams.get('chatSessionId') || 'unknown-chat'
+      const appSessionId = searchParams.get('appSessionId') || 'calculator-demo'
+      const storageKey = `chatbridge.calculator.${appSessionId}`
+
+      const state = {
+        display: '0',
+        accumulator: null,
+        operator: null,
+        waitingForOperand: false,
+        lastEquation: '',
+        summary: 'Calculator ready.',
+      }
+
+      function restoreState() {
+        try {
+          const raw = window.localStorage.getItem(storageKey)
+          if (!raw) return
+          const parsed = JSON.parse(raw)
+          if (typeof parsed.display === 'string') state.display = parsed.display
+          if (typeof parsed.accumulator === 'number' && Number.isFinite(parsed.accumulator)) state.accumulator = parsed.accumulator
+          if (typeof parsed.operator === 'string') state.operator = parsed.operator
+          if (typeof parsed.waitingForOperand === 'boolean') state.waitingForOperand = parsed.waitingForOperand
+          if (typeof parsed.lastEquation === 'string') state.lastEquation = parsed.lastEquation
+          if (typeof parsed.summary === 'string') state.summary = parsed.summary
+        } catch {}
+      }
+
+      function persistState() {
+        window.localStorage.setItem(storageKey, JSON.stringify(state))
+      }
+
+      function formatNumber(value) {
+        if (!Number.isFinite(value)) return '0'
+        return String(Math.round((value + Number.EPSILON) * 1000000) / 1000000)
+      }
+
+      function parseDisplay() {
+        const parsed = Number.parseFloat(state.display)
+        return Number.isFinite(parsed) ? parsed : 0
+      }
+
+      function operatorSymbol(value) {
+        if (value === '*') return '×'
+        if (value === '/') return '÷'
+        if (value === '-') return '−'
+        return value || ''
+      }
+
+      function compute(left, right, operator) {
+        if (operator === '+') return left + right
+        if (operator === '-') return left - right
+        if (operator === '*') return left * right
+        if (operator === '/') return right === 0 ? left : left / right
+        return right
+      }
+
+      function buildExpressionText() {
+        if (state.operator && state.accumulator !== null) {
+          return state.waitingForOperand
+            ? `${formatNumber(state.accumulator)} ${operatorSymbol(state.operator)}`
+            : `${formatNumber(state.accumulator)} ${operatorSymbol(state.operator)} ${state.display}`
+        }
+        return state.lastEquation || ''
+      }
+
+      function postMessageToPlatform(type, payload) {
+        window.parent.postMessage({ type, payload }, window.location.origin)
+      }
+
+      function emitStateUpdate(summaryOverride) {
+        state.summary = summaryOverride || `Calculator result ${state.result}`
+        persistState()
+        postMessageToPlatform('app.state.update', {
+          summary: state.summary,
+          state: {
+            mode: 'calculator',
+            expression: buildExpressionText(),
+            result: state.display,
+          },
+        })
+      }
+
+      function render() {
+        expressionEl.textContent = buildExpressionText() || 'Start typing'
+        resultEl.textContent = state.display
+      }
+
+      function syncAndRender(summaryOverride) {
+        render()
+        emitStateUpdate(summaryOverride)
+      }
+
+      function clearCalculator() {
+        state.display = '0'
+        state.accumulator = null
+        state.operator = null
+        state.waitingForOperand = false
+        state.lastEquation = ''
+        syncAndRender('Calculator cleared.')
+      }
+
+      function inputDigit(value) {
+        if (state.waitingForOperand) {
+          state.display = value
+          state.waitingForOperand = false
+          state.lastEquation = ''
+          syncAndRender()
+          return
+        }
+        state.display = state.display === '0' ? value : `${state.display}${value}`
+        state.lastEquation = ''
+        syncAndRender()
+      }
+
+      function inputDecimal() {
+        if (state.waitingForOperand) {
+          state.display = '0.'
+          state.waitingForOperand = false
+          state.lastEquation = ''
+          syncAndRender()
+          return
+        }
+        if (state.display.includes('.')) return
+        state.display = `${state.display}.`
+        state.lastEquation = ''
+        syncAndRender()
+      }
+
+      function inputPercent() {
+        state.display = formatNumber(parseDisplay() / 100)
+        state.lastEquation = ''
+        syncAndRender()
+      }
+
+      function handleOperator(nextOperator) {
+        const inputValue = parseDisplay()
+
+        if (state.operator && state.accumulator !== null && !state.waitingForOperand) {
+          state.accumulator = compute(state.accumulator, inputValue, state.operator)
+          state.display = formatNumber(state.accumulator)
+        } else if (state.accumulator === null) {
+          state.accumulator = inputValue
+        }
+
+        state.operator = nextOperator
+        state.waitingForOperand = true
+        state.lastEquation = ''
+        syncAndRender()
+      }
+
+      function handleEquals() {
+        if (state.operator === null || state.accumulator === null) {
+          emitStateUpdate(`Calculator result ${state.display}`)
+          return
+        }
+
+        const rightValue = parseDisplay()
+        const leftValue = state.accumulator
+        const activeOperator = state.operator
+        const result = compute(leftValue, rightValue, activeOperator)
+
+        state.lastEquation = `${formatNumber(leftValue)} ${operatorSymbol(activeOperator)} ${formatNumber(rightValue)} =`
+        state.display = formatNumber(result)
+        state.accumulator = null
+        state.operator = null
+        state.waitingForOperand = true
+        syncAndRender(`Calculator result ${state.display}`)
+      }
+
+      function backspace() {
+        if (state.waitingForOperand) {
+          return
+        }
+
+        if (state.display.length <= 1) {
+          state.display = '0'
+        } else {
+          state.display = state.display.slice(0, -1)
+          if (state.display === '-' || state.display === '') {
+            state.display = '0'
+          }
+        }
+
+        state.lastEquation = ''
+        syncAndRender()
+      }
+
+      document.querySelectorAll('[data-value]').forEach((button) => {
+        button.addEventListener('click', () => {
+          const value = button.getAttribute('data-value') || ''
+          if (/^[0-9]$/.test(value)) {
+            inputDigit(value)
+            return
+          }
+          if (value === '.') {
+            inputDecimal()
+            return
+          }
+          if (value === '%') {
+            inputPercent()
+            return
+          }
+          if (['+', '-', '*', '/'].includes(value)) {
+            handleOperator(value)
+          }
+        })
+      })
+
+      document.querySelectorAll('[data-action]').forEach((button) => {
+        button.addEventListener('click', () => {
+          const action = button.getAttribute('data-action')
+          if (action === 'clear') clearCalculator()
+          if (action === 'backspace') backspace()
+          if (action === 'equals') handleEquals()
+        })
+      })
+
+      clearButton.addEventListener('click', clearCalculator)
+
+      function sendResultToChat() {
+        postMessageToPlatform('app.complete', {
+          summary: `Calculator result ${state.display}`,
+          result: {
+            expression: buildExpressionText(),
+            value: state.display,
+          },
+        })
+      }
+
+      sendResultBottomButton.addEventListener('click', sendResultToChat)
+
+      window.addEventListener('keydown', (event) => {
+        if ((event.target && event.target.tagName) === 'INPUT') return
+        if (/^[0-9]$/.test(event.key)) {
+          inputDigit(event.key)
+        } else if (['+', '-', '*', '/'].includes(event.key)) {
+          handleOperator(event.key)
+        } else if (event.key === '.') {
+          inputDecimal()
+        } else if (event.key === '%') {
+          inputPercent()
+        } else if (event.key === 'Backspace') {
+          backspace()
+        } else if (event.key === 'Escape') {
+          clearCalculator()
+        } else if (event.key === 'Enter' || event.key === '=') {
+          handleEquals()
+        }
+      })
+
+      window.addEventListener('message', (event) => {
+        if (event.origin !== window.location.origin || !event.data || typeof event.data !== 'object') {
+          return
+        }
+        const { type, payload } = event.data
+        if (type === 'platform.init') {
+          restoreState()
+          render()
+          postMessageToPlatform('app.ready', {
+            summary: state.summary || 'Calculator ready.',
+          })
+        }
+        if (type === 'tool.invoke' && payload && payload.toolName === 'calculator_open') {
+          emitStateUpdate(`Calculator ready in chat session ${chatSessionId.slice(0, 8)}.`)
+        }
+      })
+
+      restoreState()
+      render()
+      postMessageToPlatform('app.ready', {
+        summary: 'Calculator ready.',
+      })
+    </script>
+  </body>
+</html>

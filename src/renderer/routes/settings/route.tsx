@@ -141,6 +141,17 @@ export function SettingsRoot() {
   const routerState = useRouterState()
   const pathname = routerState.location.pathname
   const isSmallScreen = useIsSmallScreen()
+  const isSavedLoginsSurface = pathname === '/settings' || pathname === '/settings/' || pathname === '/settings/auth'
+
+  if (isSavedLoginsSurface) {
+    return (
+      <Flex flex={1} h="100%">
+        <Box flex={1} maw={960} mx="auto">
+          <Outlet />
+        </Box>
+      </Flex>
+    )
+  }
 
   return (
     <Flex flex={1} h="100%" miw={isSmallScreen ? undefined : 800}>

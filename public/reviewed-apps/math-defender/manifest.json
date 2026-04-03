@@ -1,0 +1,24 @@
+{
+  "id": "math-defender",
+  "name": "Math Defender",
+  "description": "Beat the clock with fast math facts.",
+  "version": "0.1.0",
+  "runtime": "remote",
+  "authType": "external-authenticated",
+  "authProviders": [
+    "google"
+  ],
+  "allowedCapabilities": [
+    "google-calendar.create-reminder"
+  ],
+  "tools": [
+    {
+      "name": "math_defender_start_run",
+      "description": "Open Math Defender when the student wants a fast-paced math game. The game lets the student choose addition, subtraction, multiplication, or division inside the workspace.",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    }
+  ]
+}

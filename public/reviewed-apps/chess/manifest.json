@@ -1,0 +1,39 @@
+{
+  "id": "chess",
+  "name": "Chess",
+  "description": "Play a chess game against the computer.",
+  "version": "0.1.0",
+  "runtime": "remote",
+  "authType": "external-public",
+  "authProviders": [],
+  "allowedCapabilities": [],
+  "tools": [
+    {
+      "name": "chess_start_game",
+      "description": "Open the Chess app when the student specifically wants to play or analyze chess.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "play",
+              "analyze"
+            ]
+          },
+          "color": {
+            "type": "string",
+            "enum": [
+              "white",
+              "black",
+              "random"
+            ]
+          },
+          "resume": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  ]
+}

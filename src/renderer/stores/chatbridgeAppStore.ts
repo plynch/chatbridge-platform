@@ -73,6 +73,52 @@ function summarizeStateForPrompt(state: Record<string, unknown> | undefined) {
   return interestingEntries.map(([key, value]) => `${key}=${String(value)}`).join(', ')
 }
 
+function summarizeChessStateForPrompt(state: Record<string, unknown>) {
+  const fen = typeof state.fen === 'string' ? state.fen : undefined
+  const turn = typeof state.turn === 'string' ? state.turn : undefined
+  const moveCount = typeof state.moveCount === 'number' ? state.moveCount : undefined
+  const lastMove = typeof state.lastMove === 'string' ? state.lastMove : undefined
+  const opponent = typeof state.opponent === 'string' ? state.opponent : undefined
+  const playerColor = typeof state.playerColor === 'string' ? state.playerColor : undefined
+  const aiDifficulty = typeof state.aiDifficulty === 'string' ? state.aiDifficulty : undefined
+  const result = typeof state.result === 'string' ? state.result : undefined
+  const moveHistory = Array.isArray(state.moveHistory)
+    ? state.moveHistory.filter((entry): entry is string => typeof entry === 'string')
+    : []
+
+  const details = [
+    turn ? `turn=${turn}` : null,
+    moveCount !== undefined ? `moves=${moveCount}` : null,
+    lastMove ? `lastMove=${lastMove}` : null,
+    playerColor ? `playerColor=${playerColor}` : null,
+    opponent ? `opponent=${opponent}` : null,
+    aiDifficulty ? `difficulty=${aiDifficulty}` : null,
+    result ? `result=${result}` : null,
+  ].filter(Boolean)
+
+  const lines = ['Chess state:']
+  if (details.length) {
+    lines.push(`- ${details.join(', ')}`)
+  }
+  if (moveHistory.length) {
+    lines.push(`- Move history (SAN): ${moveHistory.join(' ')}`)
+  }
+  if (fen) {
+    lines.push(`- Current FEN: ${fen}`)
+  }
+  return lines.join('\n')
+}
+
+function buildAppStatePrompt(appId: string, state: Record<string, unknown> | undefined) {
+  if (!state) {
+    return ''
+  }
+  if (appId === 'chess') {
+    return summarizeChessStateForPrompt(state)
+  }
+  return summarizeStateForPrompt(state)
+}
+
 export const chatbridgeAppStore = createStore(
   persist(
     combine(
@@ -455,9 +501,9 @@ export function getChatbridgeAppContextForPrompt(chatSessionId: string) {
   const lines: string[] = []
 
   if (activeSession) {
-    const stateSummary = summarizeStateForPrompt(activeSession.latestState)
+    const stateSummary = buildAppStatePrompt(activeSession.appId, activeSession.latestState)
     lines.push(
-      `Active app session: ${activeSession.appId} (${activeSession.status})${activeSession.latestSummary ? ` — ${activeSession.latestSummary}` : ''}${stateSummary ? ` [${stateSummary}]` : ''}`
+      `Active app session: ${activeSession.appId} (${activeSession.status})${activeSession.latestSummary ? ` — ${activeSession.latestSummary}` : ''}${stateSummary ? `\n${stateSummary}` : ''}`
     )
   }
 
@@ -465,8 +511,8 @@ export function getChatbridgeAppContextForPrompt(chatSessionId: string) {
     .filter((session) => session !== activeSession)
     .slice(0, 2)
     .map((session) => {
-      const stateSummary = summarizeStateForPrompt(session.latestState)
-      return `Recent app session: ${session.appId} (${session.status})${session.latestSummary ? ` — ${session.latestSummary}` : ''}${stateSummary ? ` [${stateSummary}]` : ''}`
+      const stateSummary = buildAppStatePrompt(session.appId, session.latestState)
+      return `Recent app session: ${session.appId} (${session.status})${session.latestSummary ? ` — ${session.latestSummary}` : ''}${stateSummary ? `\n${stateSummary}` : ''}`
     })
 
   lines.push(...recentSessions)

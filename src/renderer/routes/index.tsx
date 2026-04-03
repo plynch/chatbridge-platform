@@ -1,8 +1,8 @@
 import NiceModal from '@ebay/nice-modal-react'
-import { Avatar, Box, Divider, Flex, Paper, ScrollArea, Space, Stack, Text } from '@mantine/core'
+import { Avatar, Badge, Box, Button, Divider, Flex, Paper, ScrollArea, SimpleGrid, Space, Stack, Text, Title } from '@mantine/core'
 import type { CopilotDetail, ImageSource, Session } from '@shared/types'
-import { IconChevronLeft, IconChevronRight, IconMessageCircle2Filled, IconSparkles, IconX } from '@tabler/icons-react'
-import { createFileRoute, useRouterState } from '@tanstack/react-router'
+import { IconChevronLeft, IconChevronRight, IconMessageCircle2Filled, IconArrowRight, IconX } from '@tabler/icons-react'
+import { createFileRoute, useNavigate, useRouterState } from '@tanstack/react-router'
 import { zodValidator } from '@tanstack/zod-adapter'
 import clsx from 'clsx'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -12,16 +12,15 @@ import { z } from 'zod'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
 import { ImageInStorage } from '@/components/Image'
 import InputBox, { type InputBoxPayload } from '@/components/InputBox/InputBox'
-import HomepageIcon from '@/components/icons/HomepageIcon'
 import Page from '@/components/layout/Page'
-import ShellIdentityControl from '@/components/layout/ShellIdentityControl'
+import { approvedAppCatalog } from '@/features/chatbridge/approvedCatalog'
 import { useMyCopilots } from '@/hooks/useCopilots'
 import { useIsSmallScreen } from '@/hooks/useScreenChange'
 import { resetLocalChatbridgeData } from '@/lib/resetLocalChatbridgeData'
 import { router } from '@/router'
 import { createSession as createSessionStore } from '@/stores/chatStore'
 import { submitNewUserMessage, switchCurrentSession } from '@/stores/sessionActions'
-import { initEmptyChatSession } from '@/stores/sessionHelpers'
+import { constructUserMessage, initEmptyChatSession } from '@/stores/sessionHelpers'
 import { useUIStore } from '@/stores/uiStore'
 
 export const Route = createFileRoute('/')({
@@ -39,6 +38,7 @@ export const Route = createFileRoute('/')({
 function Index() {
   const { t } = useTranslation()
   const search = Route.useSearch()
+  const navigate = useNavigate()
   const isSmallScreen = useIsSmallScreen()
   const newSessionState = useUIStore((s) => s.newSessionState)
   const setNewSessionState = useUIStore((s) => s.setNewSessionState)
@@ -220,83 +220,221 @@ function Index() {
     return true
   }, [session])
 
-  const starterActivities = useMemo(
-    () => [
-      {
-        title: 'Play Chess',
-        subtitle: 'Challenge the computer and choose your difficulty.',
-        prompt: 'I want to play chess',
-      },
-      {
-        title: 'Study Vocab',
-        subtitle: 'Practice science vocabulary and save a reminder if you want one.',
-        prompt: 'study vocab',
-      },
-      {
-        title: 'Math Defender',
-        subtitle: 'Play a quick arcade-style math game with timed questions.',
-        prompt: 'I want to practice math',
-      },
-    ],
-    []
-  )
+  const starterActivities = useMemo(() => {
+    const promptById: Record<string, string> = {
+      chess: 'I want to play chess',
+      'vocab-builder': 'study vocab',
+      'math-defender': 'I want to practice math',
+    }
+
+    return approvedAppCatalog
+      .filter((app) => app.id !== 'calculator')
+      .filter((app) => Boolean(promptById[app.id]))
+      .map((app) => ({
+        id: app.id,
+        title: app.name,
+        subtitle: app.description,
+        prompt: promptById[app.id],
+        launchLabel: app.presentation?.launchLabel || `Open ${app.name}`,
+        iconLabel: app.presentation?.iconLabel || app.name.slice(0, 2).toUpperCase(),
+        artworkPath: app.presentation?.artworkPath,
+        artworkAlt: app.presentation?.artworkAlt,
+        categoryLabel: app.presentation?.categoryLabel,
+        authProviderBadges: (app.authProviders || []).map((provider) =>
+          `Uses ${provider.charAt(0).toUpperCase()}${provider.slice(1)}`
+        ),
+        iconBackground: app.presentation?.iconBackground || 'linear-gradient(145deg, #dfe7f5 0%, #6f8bbd 100%)',
+        iconForeground: app.presentation?.iconForeground || '#10203b',
+      }))
+  }, [])
 
   const handleStarterPrompt = useCallback(
     async (prompt: string) => {
-      const constructedMessage = sessionHelpers.constructUserMessage(prompt)
+      const constructedMessage = constructUserMessage(prompt)
       await handleSubmit({ constructedMessage, needGenerating: true })
     },
     [handleSubmit]
   )
 
+  const homeUtilityNav = (
+    <Flex gap={isSmallScreen ? 'sm' : 'md'} align="center" justify="center" wrap="wrap">
+      <Button
+        variant="subtle"
+        radius="xl"
+        size={isSmallScreen ? 'md' : 'lg'}
+        fw={600}
+        onClick={() => navigate({ to: '/apps' })}
+      >
+        Apps
+      </Button>
+      <Button
+        variant="subtle"
+        radius="xl"
+        size={isSmallScreen ? 'md' : 'lg'}
+        fw={600}
+        onClick={() => navigate({ to: '/settings' })}
+      >
+        Saved Logins
+      </Button>
+      <Button
+        variant="subtle"
+        radius="xl"
+        size={isSmallScreen ? 'md' : 'lg'}
+        fw={600}
+        onClick={() => navigate({ to: '/about' })}
+      >
+        About
+      </Button>
+    </Flex>
+  )
+
   return (
-    <Page title="" right={<ShellIdentityControl compact={isSmallScreen} />}>
+    <Page title="">
       <div className="p-0 flex flex-col h-full">
-        <Stack align="center" justify="center" gap="sm" flex={1}>
-          <HomepageIcon className="h-8" />
-          <Text fw="600" size={isSmallScreen ? 'sm' : 'md'}>
-            {isResetting ? 'Resetting ChatBridge...' : 'Welcome to ChatBridge'}
-          </Text>
-          <Text c="chatbox-secondary" size={isSmallScreen ? 'xs' : 'sm'}>
-            {isResetting
-              ? 'Clearing local app data and reloading a fresh session.'
-              : 'Choose an activity to jump in, or type what you want to do.'}
-          </Text>
+        <Flex justify="center" px="md" pt="lg" pb="sm">
+          {homeUtilityNav}
+        </Flex>
+        <Stack align="center" justify="center" gap="xl" flex={1} px="md">
+          <Stack gap="sm" maw={760} align="center">
+            <Badge radius="xl" variant="light" color="blue">
+              Play and Learn
+            </Badge>
+            {isResetting ? (
+              <>
+                <Title order={1} ta="center" maw={820} style={{ letterSpacing: '-0.04em' }}>
+                  Resetting ChatBridge...
+                </Title>
+                <Text c="chatbox-secondary" size={isSmallScreen ? 'sm' : 'md'} ta="center" maw={680}>
+                  Clearing local app data and reloading a fresh session.
+                </Text>
+              </>
+            ) : (
+              <>
+                <Paper
+                  withBorder
+                  radius="xl"
+                  px={isSmallScreen ? 'md' : 'lg'}
+                  py={isSmallScreen ? 'md' : 'lg'}
+                  maw={640}
+                  shadow="sm"
+                  style={{
+                    width: '100%',
+                    background:
+                      'linear-gradient(180deg, color-mix(in srgb, var(--mantine-color-body) 94%, white 6%) 0%, var(--mantine-color-body) 100%)',
+                  }}
+                >
+                  <Flex align="flex-start" gap="sm">
+                    <Avatar radius="xl" size={isSmallScreen ? 40 : 46} color="blue" variant="light">
+                      <ScalableIcon icon={IconMessageCircle2Filled} size={isSmallScreen ? 20 : 22} />
+                    </Avatar>
+                    <Stack gap={4} style={{ flex: 1 }}>
+                      <Text size="xs" fw={700} c="chatbox-tertiary" tt="uppercase">
+                        ChatBridge
+                      </Text>
+                      <Text fw={700} size={isSmallScreen ? 'lg' : 'xl'} style={{ lineHeight: 1.25 }}>
+                        Hello! What do you want to do today?
+                      </Text>
+                    </Stack>
+                  </Flex>
+                </Paper>
+                <Text c="chatbox-secondary" size={isSmallScreen ? 'sm' : 'md'} ta="center" maw={680}>
+                  Pick a game below or type your own question to get started.
+                </Text>
+              </>
+            )}
+          </Stack>
 
           {!isResetting && (
-            <Flex
-              gap="sm"
-              wrap="wrap"
-              justify="center"
-              className={clsx(widthFull ? 'w-full px-4' : 'w-full max-w-4xl px-4')}
-            >
+            <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="lg" verticalSpacing="lg" className={clsx(widthFull ? 'w-full px-0' : 'w-full max-w-5xl')}>
               {starterActivities.map((activity) => (
                 <Paper
-                  key={activity.title}
+                  key={activity.id}
                   withBorder
-                  radius="lg"
-                  p="md"
-                  w={isSmallScreen ? '100%' : 240}
+                  radius="xl"
+                  p="lg"
                   className="cursor-pointer transition-transform hover:-translate-y-0.5 hover:shadow-md"
                   onClick={() => void handleStarterPrompt(activity.prompt)}
+                  style={{
+                    minHeight: 220,
+                    background:
+                      'linear-gradient(180deg, color-mix(in srgb, var(--mantine-color-body) 92%, white 8%) 0%, var(--mantine-color-body) 100%)',
+                  }}
                 >
-                  <Stack gap={6}>
-                    <Flex align="center" gap="xs">
-                      <ScalableIcon icon={IconSparkles} size={16} className="text-chatbox-brand" />
-                      <Text fw={700} size="sm">
-                        {activity.title}
+                  <Stack h="100%" justify="space-between">
+                    <Stack gap="md">
+                      <Flex justify="space-between" align="flex-start" gap="md">
+                        {activity.artworkPath ? (
+                          <Box
+                            style={{
+                              width: 76,
+                              height: 76,
+                              borderRadius: 24,
+                              backgroundImage: `url(${activity.artworkPath})`,
+                              backgroundSize: 'cover',
+                              backgroundPosition: 'center',
+                              border: '1px solid rgba(18, 27, 45, 0.08)',
+                              boxShadow: '0 14px 24px rgba(20, 31, 57, 0.12)',
+                            }}
+                            aria-label={activity.artworkAlt || `${activity.title} artwork`}
+                          />
+                        ) : (
+                          <Box
+                            style={{
+                              width: 72,
+                              height: 72,
+                              borderRadius: 24,
+                              display: 'grid',
+                              placeItems: 'center',
+                              background: activity.iconBackground,
+                              color: activity.iconForeground,
+                              fontSize: 28,
+                              fontWeight: 800,
+                              letterSpacing: '-0.05em',
+                              boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.35), 0 14px 24px rgba(0,0,0,0.12)',
+                            }}
+                          >
+                            {activity.iconLabel}
+                          </Box>
+                        )}
+                        <Stack gap="xs" align="flex-end">
+                          {activity.categoryLabel && (
+                            <Badge variant="light" radius="xl" color="blue">
+                              {activity.categoryLabel}
+                            </Badge>
+                          )}
+                          {activity.authProviderBadges.map((label) => (
+                            <Badge key={label} variant="light" radius="xl" color="yellow">
+                              {label}
+                            </Badge>
+                          ))}
+                        </Stack>
+                      </Flex>
+                      <Stack gap={6}>
+                        <Text fw={700} size="lg">
+                          {activity.title}
+                        </Text>
+                        <Text size="sm" c="chatbox-secondary">
+                          {activity.subtitle}
+                        </Text>
+                      </Stack>
+                    </Stack>
+
+                    <Flex align="center" justify="space-between" gap="sm">
+                      <Text size="xs" c="chatbox-tertiary">
+                        {activity.launchLabel}
                       </Text>
+                      <ScalableIcon icon={IconArrowRight} size={16} className="text-chatbox-tertiary" />
                     </Flex>
-                    <Text size="sm" c="chatbox-secondary">
-                      {activity.subtitle}
-                    </Text>
-                    <Text size="xs" c="chatbox-tertiary">
-                      {activity.prompt}
-                    </Text>
                   </Stack>
                 </Paper>
               ))}
-            </Flex>
+            </SimpleGrid>
+          )}
+
+          {!isResetting && (
+            <Button variant="subtle" radius="xl" onClick={() => navigate({ to: '/apps' })}>
+              See all games and tools
+            </Button>
           )}
         </Stack>
 

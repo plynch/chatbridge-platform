@@ -63,9 +63,17 @@ function RouteComponent() {
   const hasVisibleAppWorkspace = Boolean(appConversation?.dockOpen && appConversation?.activeAppId)
 
   const currentMessageList = useMemo(() => (currentSession ? getAllMessageList(currentSession) : []), [currentSession])
+  const visibleMessages = useMemo(
+    () => currentMessageList.filter((message) => message.role !== 'system'),
+    [currentMessageList]
+  )
   const compactTranscriptMessages = useMemo(
     () => currentMessageList.filter((message) => message.role !== 'system').slice(-2),
     [currentMessageList]
+  )
+  const shouldShowSessionStarterChips = useMemo(
+    () => visibleMessages.length <= 1 && !hasVisibleAppWorkspace,
+    [hasVisibleAppWorkspace, visibleMessages.length]
   )
   const lastGeneratingMessage = useMemo(
     () => currentMessageList.find((m: Message) => m.generating),
@@ -230,7 +238,7 @@ function RouteComponent() {
     <div className="flex h-full min-h-0 flex-col">
       {!hasVisibleAppWorkspace && <Header session={currentSession} />}
 
-      <AppDock sessionId={currentSession.id} />
+      <AppDock sessionId={currentSession.id} showStarterChips={shouldShowSessionStarterChips} />
 
       {!hasVisibleAppWorkspace && (
         <div className="min-h-0 flex-1">

@@ -26,6 +26,12 @@ GOOGLE_CLIENT_ID=...
 GOOGLE_CLIENT_SECRET=...
 GOOGLE_OAUTH_REDIRECT_URI=http://localhost:3000/api/google/callback
 CHATBRIDGE_COOKIE_SECRET=...
+CHATBRIDGE_ADMIN_TOKEN=...
+# Optional local dev fallback if you do not want to provision libsql yet:
+# CHATBRIDGE_ALLOW_LOCAL_REGISTRATION_STORAGE=1
+# Preferred for hosted environments:
+# CHATBRIDGE_REGISTRATION_DATABASE_URL=...
+# CHATBRIDGE_REGISTRATION_DATABASE_AUTH_TOKEN=...
 ```
 
 ## Run locally
@@ -58,12 +64,37 @@ Expected local URLs:
 2. Ask to play Chess, study vocab, or practice math.
 3. Verify the app opens in the workspace.
 4. Verify the app can send state updates and completion back to chat.
-5. Sign in with Google in the shell.
+5. Open `Settings -> Saved Logins` and save Google there.
 6. In Vocab Builder or Math Defender, create a Google Calendar reminder through the platform.
 
 ## Deployment notes
 
 - The platform is deployed as a web app on Railway.
+- Third-party apps can submit themselves for review through:
+  - `POST /api/chatbridge/registrations`
+- Reviewer reads require:
+  - `GET /api/chatbridge/registrations`
+  - `GET /api/chatbridge/registrations/:id`
+  - `Authorization: Bearer <CHATBRIDGE_ADMIN_TOKEN>`
 - App manifests are approved through the snapshot file at:
   - `src/shared/chatbridge/approvedCatalogSnapshots.json`
+- Hosted environments should store registration requests in libsql via:
+  - `CHATBRIDGE_REGISTRATION_DATABASE_URL`
+  - `CHATBRIDGE_REGISTRATION_DATABASE_AUTH_TOKEN`
+- Local file-backed registration storage is only intended for local development and requires:
+  - `CHATBRIDGE_ALLOW_LOCAL_REGISTRATION_STORAGE=1`
+- Production app builds are promoted into:
+  - `public/reviewed-apps/`
+- The reviewed snapshot manifest is generated from the platform-approved catalog snapshot, not from a mutable app deployment.
 - Authenticated apps do not own provider OAuth. They request platform auth and platform capabilities through the bridge.
+- Provider-backed app routes are server-enforced with short-lived signed app-session tokens.
+- Production app snapshots are embedded only from exact approved origins, not from a broad host allowlist.
+- The platform verifies an app manifest against its approved snapshot before embedding it and serves app iframes without `allow-same-origin`.
+
+`pnpm build:web` now refreshes reviewed production snapshots automatically before the platform bundle is built.
+
+To refresh reviewed production snapshots manually after changing an external app:
+
+```bash
+node scripts/prepare-reviewed-apps.mjs
+```

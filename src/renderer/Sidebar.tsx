@@ -8,7 +8,7 @@ import {
   IconLayoutSidebarLeftCollapse,
   IconSettingsFilled,
 } from '@tabler/icons-react'
-import { useNavigate } from '@tanstack/react-router'
+import { useNavigate, useRouterState } from '@tanstack/react-router'
 import clsx from 'clsx'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -36,6 +36,7 @@ export default function Sidebar() {
   const versionHook = useVersion()
   const language = useLanguage()
   const navigate = useNavigate()
+  const routerState = useRouterState()
   const showSidebar = useUIStore((s) => s.showSidebar)
   const setShowSidebar = useUIStore((s) => s.setShowSidebar)
   const setSidebarWidth = useUIStore((s) => s.setSidebarWidth)
@@ -53,6 +54,8 @@ export default function Sidebar() {
   const resizeStartWidth = useRef<number>(0)
 
   const { needRoomForMacWindowControls } = useNeedRoomForMacWinControls()
+  const pathname = routerState.location.pathname
+  const showLauncherSidebar = pathname === '/'
 
   const handleCreateNewSession = useCallback(() => {
     navigate({ to: `/` })
@@ -153,11 +156,6 @@ export default function Sidebar() {
               <Text span c="chatbox-secondary" size="xl" lh={1.2} fw="700">
                 ChatBridge
               </Text>
-              {/\d/.test(versionHook.version) && (
-                <Text span c="chatbox-tertiary" size="sm">
-                  {versionHook.version}
-                </Text>
-              )}
             </Flex>
             {FORCE_ENABLE_DEV_PAGES && <ThemeSwitchButton size="xs" />}
           </Flex>
@@ -169,7 +167,7 @@ export default function Sidebar() {
           </Tooltip>
         </Flex>
 
-        {featureFlags.taskMode && (
+        {featureFlags.taskMode && !showLauncherSidebar && (
           <SegmentedControl
             value={sidebarMode}
             onChange={(val) => {
@@ -202,11 +200,12 @@ export default function Sidebar() {
           />
         )}
 
-        {sidebarMode === 'task' && featureFlags.taskMode ? (
-          <TaskSessionList />
-        ) : (
-          <SessionList sessionListViewportRef={sessionListViewportRef} />
-        )}
+        {!showLauncherSidebar &&
+          (sidebarMode === 'task' && featureFlags.taskMode ? (
+            <TaskSessionList />
+          ) : (
+            <SessionList sessionListViewportRef={sessionListViewportRef} />
+          ))}
 
         <Stack gap={0} px="xs" pb="xs">
           <Divider />
@@ -300,7 +299,7 @@ export default function Sidebar() {
                 className="rounded"
                 label={
                   <Flex align="center" gap={6}>
-                    <span>{`${t('About')} ${/\d/.test(versionHook.version) ? `(${versionHook.version})` : ''}`}</span>
+                    <span>{t('About')}</span>
                     {CHATBOX_BUILD_PLATFORM === 'android' && versionHook.needCheckUpdate && (
                       <Box w={8} h={8} miw={8} bg="chatbox-brand" style={{ borderRadius: '50%' }} />
                     )}

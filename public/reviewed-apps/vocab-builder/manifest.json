@@ -1,0 +1,24 @@
+{
+  "id": "vocab-builder",
+  "name": "Vocab Builder",
+  "description": "Learn new science words and review them one at a time.",
+  "version": "0.1.0",
+  "runtime": "remote",
+  "authType": "external-authenticated",
+  "authProviders": [
+    "google"
+  ],
+  "allowedCapabilities": [
+    "google-calendar.create-reminder"
+  ],
+  "tools": [
+    {
+      "name": "vocab_builder_start_session",
+      "description": "Open Vocab Builder immediately. The app will ask what to study inside the workspace.",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    }
+  ]
+}
