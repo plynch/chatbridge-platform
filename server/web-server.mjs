@@ -38,7 +38,8 @@ const googleRedirectUri = process.env.GOOGLE_OAUTH_REDIRECT_URI || ''
 const cookieSecret = process.env.CHATBRIDGE_COOKIE_SECRET || googleClientSecret || openRouterKey || 'chatbridge-dev-secret'
 const cookieKey = createHash('sha256').update(cookieSecret).digest()
 
-const GOOGLE_SCOPES = ['openid', 'email', 'profile', 'https://www.googleapis.com/auth/calendar.events']
+const GOOGLE_CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.events'
+const GOOGLE_SCOPES = ['openid', 'email', 'profile', GOOGLE_CALENDAR_SCOPE]
 const SHELL_SESSION_COOKIE = 'chatbridge_shell_session'
 const GOOGLE_STATE_COOKIE = 'chatbridge_google_oauth_state'
 const GOOGLE_TOKEN_COOKIE = 'chatbridge_google_tokens'
@@ -255,6 +256,34 @@ function buildProviderBackedShellSession(provider, providerState) {
     provider,
     connectedAt: providerState.connectedAt || Date.now(),
   }
+}
+
+function shortUid(value) {
+  if (typeof value !== 'string' || !value) {
+    return null
+  }
+  return value.slice(0, 8)
+}
+
+function logReminderDebug(tag, details = {}) {
+  console.warn(`[chatbridge-reminder] ${tag}`, details)
+}
+
+function parseScopeList(value) {
+  if (typeof value !== 'string' || !value.trim()) {
+    return new Set()
+  }
+
+  return new Set(
+    value
+      .split(/\s+/)
+      .map((entry) => entry.trim())
+      .filter(Boolean)
+  )
+}
+
+function hasRequiredGoogleCalendarScope(scopeValue) {
+  return parseScopeList(scopeValue).has(GOOGLE_CALENDAR_SCOPE)
 }
 
 function serializeCookie(name, value, req, overrides = {}) {
@@ -586,7 +615,9 @@ function getSavedLoginProviders(req) {
   const shellSession = getShellSession(req)
   const googleTokens = getGoogleTokensForShellSession(req, shellSession)
   const googleConfigured = isGooglePlatformConfigured()
-  const googleConnected = Boolean(googleTokens?.refreshToken)
+  const googleHasRefreshToken = Boolean(googleTokens?.refreshToken)
+  const googleHasCalendarScope = hasRequiredGoogleCalendarScope(googleTokens?.scope)
+  const googleConnected = googleHasRefreshToken && googleHasCalendarScope
 
   return [
     {
@@ -595,7 +626,7 @@ function getSavedLoginProviders(req) {
       description: 'Use Google once for approved features like Calendar reminders today, with room for Drive and classroom workflows later.',
       availability: 'live',
       configured: googleConfigured,
-      status: googleConfigured ? (googleConnected ? 'connected' : 'disconnected') : 'error',
+      status: googleConfigured ? (googleConnected ? 'connected' : googleHasRefreshToken ? 'error' : 'disconnected') : 'error',
       account: googleConnected
         ? {
             email: googleTokens?.email || null,
@@ -606,6 +637,8 @@ function getSavedLoginProviders(req) {
       message: googleConfigured
         ? googleConnected
           ? 'Saved on this browser for approved Google-backed tools.'
+          : googleHasRefreshToken
+            ? 'Reconnect Google to grant Calendar access for approved reminder tools.'
           : 'Save this login once, then approved apps can ask the platform to use it.'
         : 'Google is not configured on this deployment yet.',
       actionStartPath: `/api/google/start?appOrigin=${encodeURIComponent(getRequestOrigin(req))}`,
@@ -678,6 +711,11 @@ async function handleGoogleAuthStart(req, res, url) {
     )
   }
 
+  const existingTokens = getEncryptedCookie(req, GOOGLE_TOKEN_COOKIE)
+  if (existingTokens?.refreshToken && !hasRequiredGoogleCalendarScope(existingTokens?.scope)) {
+    clearCookie(res, req, GOOGLE_TOKEN_COOKIE)
+  }
+
   const { state, authUrl } = buildGoogleAuthUrl(req, appOrigin)
   const shellSession = getShellSession(req)
   setEncryptedCookie(
@@ -724,10 +762,13 @@ async function handleGoogleAuthCallback(req, res, url) {
       grant_type: 'authorization_code',
     })
 
-    const reusableRefreshToken = previousTokens?.refreshToken
+    const reusableRefreshToken =
+      previousTokens?.refreshToken && hasRequiredGoogleCalendarScope(previousTokens?.scope)
+        ? previousTokens.refreshToken
+        : undefined
     const refreshToken = tokenResponse.refresh_token || reusableRefreshToken
     if (!refreshToken) {
-      throw new Error('Google did not return a refresh token')
+      throw new Error('Google did not return a refresh token with Calendar access')
     }
 
     const identity = typeof tokenResponse.id_token === 'string' ? decodeJwtPayload(tokenResponse.id_token) : null
@@ -744,6 +785,11 @@ async function handleGoogleAuthCallback(req, res, url) {
       throw new Error('Google account does not match the current platform session')
     }
 
+    const grantedScope = tokenResponse.scope || previousTokens?.scope || GOOGLE_SCOPES.join(' ')
+    if (!hasRequiredGoogleCalendarScope(grantedScope)) {
+      throw new Error('Google did not grant Calendar event access')
+    }
+
     setEncryptedCookie(
       res,
       req,
@@ -751,7 +797,7 @@ async function handleGoogleAuthCallback(req, res, url) {
       {
         uid: providerBackedSession?.uid || null,
         refreshToken,
-        scope: tokenResponse.scope || GOOGLE_SCOPES.join(' '),
+        scope: grantedScope,
         email: identity?.email || null,
         displayName: identity?.name || null,
         picture: identity?.picture || null,
@@ -814,9 +860,11 @@ async function handleGoogleStatus(req, res) {
     return
   }
   const tokens = getGoogleTokensForShellSession(req, shellSession)
+  const needsReconnect = Boolean(tokens?.refreshToken) && !hasRequiredGoogleCalendarScope(tokens?.scope)
   return sendJson(res, 200, {
     configured: isGooglePlatformConfigured(),
-    connected: Boolean(tokens?.refreshToken),
+    connected: Boolean(tokens?.refreshToken) && !needsReconnect,
+    needsReconnect,
     email: tokens?.email || null,
     displayName: tokens?.displayName || null,
     picture: tokens?.picture || null,
@@ -832,6 +880,10 @@ async function handleAppSessionToken(req, res) {
 
   const shellSession = requireShellSession(req, res)
   if (!shellSession) {
+    logReminderDebug('app-session-token:no-shell-session', {
+      origin: req.headers.origin || null,
+      host: req.headers.host || null,
+    })
     return
   }
 
@@ -844,13 +896,30 @@ async function handleAppSessionToken(req, res) {
   }
 
   if (typeof payload.appId !== 'string' || !payload.appId.trim() || typeof payload.appSessionId !== 'string' || !payload.appSessionId.trim()) {
+    logReminderDebug('app-session-token:bad-payload', {
+      shellUid: shortUid(shellSession.uid),
+      appId: payload?.appId || null,
+      appSessionId: payload?.appSessionId || null,
+    })
     return sendJson(res, 400, { error: 'Missing appId or appSessionId.' })
   }
 
   const manifest = await getApprovedCatalogEntryById(getRequestOrigin(req), payload.appId.trim())
   if (!manifest) {
+    logReminderDebug('app-session-token:manifest-missing', {
+      shellUid: shortUid(shellSession.uid),
+      appId: payload.appId.trim(),
+      appSessionId: payload.appSessionId.trim(),
+    })
     return sendJson(res, 404, { error: 'Approved app not found.' })
   }
+
+  logReminderDebug('app-session-token:issued', {
+    shellUid: shortUid(shellSession.uid),
+    appId: manifest.id,
+    appSessionId: payload.appSessionId.trim(),
+    manifestVersion: manifest.version,
+  })
 
   const expiresAt = Date.now() + APP_SESSION_TOKEN_TTL_MS
   return sendJson(res, 200, {
@@ -872,9 +941,19 @@ async function handleAppScopedGoogleStatus(req, res) {
   }
 
   const tokens = getGoogleTokensForShellSession(req, context.shellSession)
+  const needsReconnect = Boolean(tokens?.refreshToken) && !hasRequiredGoogleCalendarScope(tokens?.scope)
+  logReminderDebug('google-status', {
+    shellUid: shortUid(context.shellSession.uid),
+    appId: context.manifest.id,
+    appSessionId: context.appSession.appSessionId,
+    hasRefreshToken: Boolean(tokens?.refreshToken),
+    hasCalendarScope: hasRequiredGoogleCalendarScope(tokens?.scope),
+    email: tokens?.email || null,
+  })
   return sendJson(res, 200, {
     configured: isGooglePlatformConfigured(),
-    connected: Boolean(tokens?.refreshToken),
+    connected: Boolean(tokens?.refreshToken) && !needsReconnect,
+    needsReconnect,
     email: tokens?.email || null,
     displayName: tokens?.displayName || null,
     picture: tokens?.picture || null,
@@ -933,8 +1012,35 @@ async function handleCalendarCreate(req, res) {
   }
 
   const tokens = getGoogleTokensForShellSession(req, context.shellSession)
+  logReminderDebug('calendar-create:request', {
+    shellUid: shortUid(context.shellSession.uid),
+    appId: context.manifest.id,
+    appSessionId: context.appSession.appSessionId,
+    hasRefreshToken: Boolean(tokens?.refreshToken),
+    hasCalendarScope: hasRequiredGoogleCalendarScope(tokens?.scope),
+    email: tokens?.email || null,
+  })
   if (!tokens?.refreshToken) {
+    logReminderDebug('calendar-create:no-google-token', {
+      shellUid: shortUid(context.shellSession.uid),
+      appId: context.manifest.id,
+      appSessionId: context.appSession.appSessionId,
+    })
     return sendJson(res, 401, { error: 'Google Calendar is not connected' })
+  }
+
+  if (!hasRequiredGoogleCalendarScope(tokens?.scope)) {
+    clearCookie(res, req, GOOGLE_TOKEN_COOKIE)
+    logReminderDebug('calendar-create:scope-missing', {
+      shellUid: shortUid(context.shellSession.uid),
+      appId: context.manifest.id,
+      appSessionId: context.appSession.appSessionId,
+      scope: tokens?.scope || null,
+    })
+    return sendJson(res, 401, {
+      error: 'Reconnect Google in Saved Logins to grant Calendar access.',
+      code: 'google_reconnect_required',
+    })
   }
 
   const requestBody = req.method === 'POST' ? await readRequestBody(req) : Buffer.from('')
@@ -973,6 +1079,12 @@ async function handleCalendarCreate(req, res) {
     }
 
     const event = await response.json()
+    logReminderDebug('calendar-create:success', {
+      shellUid: shortUid(context.shellSession.uid),
+      appId: context.manifest.id,
+      appSessionId: context.appSession.appSessionId,
+      eventId: event.id || null,
+    })
     return sendJson(res, 200, {
       ok: true,
       eventId: event.id,
@@ -983,7 +1095,29 @@ async function handleCalendarCreate(req, res) {
     })
   } catch (error) {
     console.error('[google-calendar] create failed', error)
-    return sendJson(res, 500, { error: 'Failed to create Google Calendar reminder' })
+    const message = error instanceof Error ? error.message : String(error)
+    const needsReconnect =
+      message.includes('ACCESS_TOKEN_SCOPE_INSUFFICIENT') || message.includes('insufficientPermissions')
+    if (needsReconnect) {
+      clearCookie(res, req, GOOGLE_TOKEN_COOKIE)
+    }
+    logReminderDebug('calendar-create:error', {
+      shellUid: shortUid(context.shellSession.uid),
+      appId: context.manifest.id,
+      appSessionId: context.appSession.appSessionId,
+      error: message,
+      needsReconnect,
+    })
+    return sendJson(
+      res,
+      needsReconnect ? 401 : 500,
+      needsReconnect
+        ? {
+            error: 'Reconnect Google in Saved Logins to grant Calendar access.',
+            code: 'google_reconnect_required',
+          }
+        : { error: 'Failed to create Google Calendar reminder' }
+    )
   }
 }
 
@@ -1119,6 +1253,7 @@ async function readApprovedCatalog(originBase) {
         runtime: entry.runtime,
         authType: entry.authType,
         authProviders: entry.authProviders || [],
+        allowedCapabilities: entry.allowedCapabilities || [],
         entryUrl,
         origin,
         allowedOrigins: [origin],
@@ -1264,11 +1399,19 @@ function buildAppSessionToken(shellSession, manifest, appSessionId) {
 async function requireApprovedAppSession(req, res, options = {}) {
   const shellSession = requireShellSession(req, res)
   if (!shellSession) {
+    logReminderDebug('require-app-session:no-shell-session', {
+      host: req.headers.host || null,
+      origin: req.headers.origin || null,
+    })
     return null
   }
 
   const encodedToken = normalizeHeaderValue(req.headers[APP_SESSION_TOKEN_HEADER])
   if (!encodedToken) {
+    logReminderDebug('require-app-session:missing-header', {
+      shellUid: shortUid(shellSession.uid),
+      header: APP_SESSION_TOKEN_HEADER,
+    })
     sendJson(res, 401, { error: 'Missing app session token.' })
     return null
   }
@@ -1277,6 +1420,9 @@ async function requireApprovedAppSession(req, res, options = {}) {
   try {
     payload = decryptJson(encodedToken)
   } catch {
+    logReminderDebug('require-app-session:invalid-token', {
+      shellUid: shortUid(shellSession.uid),
+    })
     sendJson(res, 401, { error: 'Invalid app session token.' })
     return null
   }
@@ -1289,32 +1435,73 @@ async function requireApprovedAppSession(req, res, options = {}) {
     typeof payload.shellUid !== 'string' ||
     typeof payload.expiresAt !== 'number'
   ) {
+    logReminderDebug('require-app-session:malformed-token', {
+      shellUid: shortUid(shellSession.uid),
+      payloadKind: payload?.kind || null,
+      appId: payload?.appId || null,
+      appSessionId: payload?.appSessionId || null,
+      manifestVersion: payload?.manifestVersion || null,
+      tokenShellUid: shortUid(payload?.shellUid),
+    })
     sendJson(res, 401, { error: 'Malformed app session token.' })
     return null
   }
 
   if (payload.expiresAt < Date.now()) {
+    logReminderDebug('require-app-session:expired', {
+      shellUid: shortUid(shellSession.uid),
+      tokenShellUid: shortUid(payload.shellUid),
+      appId: payload.appId,
+      appSessionId: payload.appSessionId,
+    })
     sendJson(res, 401, { error: 'App session token expired.' })
     return null
   }
 
   if (payload.shellUid !== shellSession.uid) {
+    logReminderDebug('require-app-session:shell-mismatch', {
+      shellUid: shortUid(shellSession.uid),
+      tokenShellUid: shortUid(payload.shellUid),
+      appId: payload.appId,
+      appSessionId: payload.appSessionId,
+    })
     sendJson(res, 403, { error: 'App session token does not belong to the current saved login session.' })
     return null
   }
 
   const manifest = await getApprovedCatalogEntryById(getRequestOrigin(req), payload.appId)
   if (!manifest || manifest.version !== payload.manifestVersion) {
+    logReminderDebug('require-app-session:manifest-mismatch', {
+      shellUid: shortUid(shellSession.uid),
+      appId: payload.appId,
+      appSessionId: payload.appSessionId,
+      tokenVersion: payload.manifestVersion,
+      liveVersion: manifest?.version || null,
+    })
     sendJson(res, 403, { error: 'App session token does not match an approved app version.' })
     return null
   }
 
   if (options.requiredAuthProvider && !(manifest.authProviders || []).includes(options.requiredAuthProvider)) {
+    logReminderDebug('require-app-session:auth-provider-denied', {
+      shellUid: shortUid(shellSession.uid),
+      appId: manifest.id,
+      appSessionId: payload.appSessionId,
+      requiredAuthProvider: options.requiredAuthProvider,
+      manifestAuthProviders: manifest.authProviders || [],
+    })
     sendJson(res, 403, { error: `${manifest.name} is not approved to use ${options.requiredAuthProvider}.` })
     return null
   }
 
   if (options.requiredCapability && !(manifest.allowedCapabilities || []).includes(options.requiredCapability)) {
+    logReminderDebug('require-app-session:capability-denied', {
+      shellUid: shortUid(shellSession.uid),
+      appId: manifest.id,
+      appSessionId: payload.appSessionId,
+      requiredCapability: options.requiredCapability,
+      manifestCapabilities: manifest.allowedCapabilities || [],
+    })
     sendJson(res, 403, { error: `${manifest.name} is not approved to use ${options.requiredCapability}.` })
     return null
   }
