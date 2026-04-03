@@ -1,4 +1,4 @@
-import { ActionIcon, Box, Flex, Stack, Text } from '@mantine/core'
+import { ActionIcon, Box, Button, Flex, Stack, Text } from '@mantine/core'
 import {
   IconAdjustmentsHorizontal,
   IconBook,
@@ -8,8 +8,10 @@ import {
   IconChevronRight,
   IconCircleDottedLetterM,
   IconFileText,
+  IconHome2,
   IconInfoCircle,
   IconKeyboard,
+  IconLayoutGrid,
   IconMessages,
   IconShieldLock,
   IconWorldWww,
@@ -138,6 +140,7 @@ export function RouteComponent() {
 
 export function SettingsRoot() {
   const { t } = useTranslation()
+  const router = useRouter()
   const routerState = useRouterState()
   const pathname = routerState.location.pathname
   const isSmallScreen = useIsSmallScreen()
@@ -146,7 +149,30 @@ export function SettingsRoot() {
   if (isSavedLoginsSurface) {
     return (
       <Flex flex={1} h="100%">
-        <Box flex={1} maw={960} mx="auto">
+        <Box flex={1} maw={960} mx="auto" px="md" py="sm">
+          <Flex justify="space-between" align="center" gap="sm" mb="md" wrap="wrap">
+            <Text c="dimmed" size="sm">
+              Use these saved logins with approved apps, then jump back into learning.
+            </Text>
+            <Flex gap="sm" wrap="wrap">
+              <Button
+                variant="light"
+                radius="xl"
+                leftSection={<ScalableIcon icon={IconHome2} size={16} />}
+                onClick={() => void router.navigate({ to: '/' })}
+              >
+                Home
+              </Button>
+              <Button
+                variant="subtle"
+                radius="xl"
+                leftSection={<ScalableIcon icon={IconLayoutGrid} size={16} />}
+                onClick={() => void router.navigate({ to: '/apps' })}
+              >
+                Apps
+              </Button>
+            </Flex>
+          </Flex>
           <Outlet />
         </Box>
       </Flex>
