@@ -190,7 +190,7 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
 
       try {
         const frameOrigin = iframeRef.current.contentWindow.location.origin
-        if (frameOrigin !== activeManifest.origin) {
+        if (frameOrigin !== activeManifest.origin && frameOrigin !== 'null') {
           return false
         }
       } catch {
@@ -198,7 +198,12 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
         // In that state, it is safe to post to the known app origin.
       }
 
-      iframeRef.current.contentWindow.postMessage(message, activeManifest.origin)
+      // Reviewed apps run in sandboxed iframes without allow-same-origin, so their
+      // runtime origin is opaque (`null`). Posting with a concrete origin silently
+      // drops parent->app bridge messages like auth.status and capability.result.
+      // We still target the exact iframe window reference, so using `*` here
+      // preserves delivery without broadening which window receives the message.
+      iframeRef.current.contentWindow.postMessage(message, '*')
       return true
     },
     [activeManifest]
@@ -788,6 +793,33 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
       markInvocationDelivered(sessionId, activeManifest.id, activeSession.pendingToolInvocation.invocationId)
     }
   }, [activeManifest, activeSession, markInvocationDelivered, postToActiveApp, sessionId])
+
+  useEffect(() => {
+    if (!canRenderActiveApp || !platformInitMessage || !activeSession) {
+      return
+    }
+
+    let attempts = 0
+    const maxAttempts = 10
+
+    const sendInit = () => {
+      postToActiveApp(platformInitMessage)
+    }
+
+    sendInit()
+
+    const retryTimer = window.setInterval(() => {
+      attempts += 1
+      sendInit()
+      if (attempts >= maxAttempts) {
+        window.clearInterval(retryTimer)
+      }
+    }, 500)
+
+    return () => {
+      window.clearInterval(retryTimer)
+    }
+  }, [activeSession, canRenderActiveApp, platformInitMessage, postToActiveApp])
 
   const openSelectedApp = useCallback(
     (appId: string) => {
