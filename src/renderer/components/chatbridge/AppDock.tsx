@@ -435,55 +435,10 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
           connected: false,
         },
       })
-
-      const popup = window.open(
-        `/api/google/start?appOrigin=${encodeURIComponent(window.location.origin)}`,
-        'chatbridge-google-auth',
-        'width=520,height=720'
-      )
-
-      if (!popup) {
-        pendingGoogleAuthRef.current = null
-        clearGoogleAuthWatch()
-        setPlatformGoogleStatus('error')
-        sendAuthStatus({
-          type: 'auth.status',
-          payload: {
-            requestId: message.payload.requestId,
-            provider: 'google',
-            status: 'error',
-            connected: false,
-            message: 'Popup blocked. Allow popups and try again.',
-          },
-        })
-        return
-      }
-
-      googleAuthWatchRef.current = window.setInterval(() => {
-        if (!popup.closed) {
-          return
-        }
-
-        const pendingRequest = pendingGoogleAuthRef.current
-        if (!pendingRequest || pendingRequest.requestId !== message.payload.requestId) {
-          clearGoogleAuthWatch()
-          return
-        }
-
-        pendingGoogleAuthRef.current = null
-        clearGoogleAuthWatch()
-        setPlatformGoogleStatus('error')
-        sendAuthStatus({
-          type: 'auth.status',
-          payload: {
-            requestId: message.payload.requestId,
-            provider: 'google',
-            status: 'error',
-            connected: false,
-            message: 'Google connection was closed before it finished.',
-          },
-        })
-      }, 500)
+      const authUrl = new URL('/api/google/start', window.location.origin)
+      authUrl.searchParams.set('appOrigin', window.location.origin)
+      authUrl.searchParams.set('returnTo', `${window.location.pathname}${window.location.search}`)
+      window.location.assign(authUrl.toString())
     },
     [clearGoogleAuthWatch, getAppSessionToken, sendAuthStatus]
   )
@@ -716,6 +671,31 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
 
     void readPlatformGoogleStatus()
   }, [readPlatformGoogleStatus, supportsGoogleCalendarConnection])
+
+  useEffect(() => {
+    const currentUrl = new URL(window.location.href)
+    const authState = currentUrl.searchParams.get('googleAuth')
+    if (!authState) {
+      return
+    }
+
+    currentUrl.searchParams.delete('googleAuth')
+    window.history.replaceState({}, '', `${currentUrl.pathname}${currentUrl.search}${currentUrl.hash}`)
+
+    if (authState === 'connected') {
+      setPlatformGoogleStatus('connected')
+      broadcastGoogleStatus('connected')
+      addToast('Google saved in platform logins.')
+      void readPlatformGoogleStatus()
+      return
+    }
+
+    pendingGoogleAuthRef.current = null
+    clearGoogleAuthWatch()
+    setPlatformGoogleStatus('error')
+    broadcastGoogleStatus('error', 'Google connection failed.')
+    addToast('Google connection failed.')
+  }, [broadcastGoogleStatus, clearGoogleAuthWatch, readPlatformGoogleStatus])
 
   useEffect(() => {
     function handleGoogleAuthPopupMessage(event: MessageEvent<unknown>) {
