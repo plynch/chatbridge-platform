@@ -161,8 +161,13 @@ export const chatbridgeAppStore = createStore(
                   appSessions: {
                     ...conversation.appSessions,
                     [manifest.id]: {
-                      ...nextSession,
-                      status: nextSession.status === 'complete' ? 'paused' : nextSession.status,
+                    ...nextSession,
+                      status:
+                        nextSession.status === 'complete'
+                          ? 'paused'
+                          : nextSession.status === 'error' || nextSession.status === 'blocked' || nextSession.status === 'timeout'
+                            ? 'launching'
+                            : nextSession.status || 'launching',
                       updatedAt: Date.now(),
                     },
                   },
@@ -196,7 +201,7 @@ export const chatbridgeAppStore = createStore(
                 invokedAt: Date.now(),
               },
               lastDeliveredInvocationId: undefined,
-              status: 'active',
+              status: 'launching',
               updatedAt: Date.now(),
             }
             invokedSession = nextSession
@@ -348,6 +353,34 @@ export const chatbridgeAppStore = createStore(
                     [appId]: {
                       ...session,
                       pendingToolInvocation: undefined,
+                      updatedAt: Date.now(),
+                    },
+                  },
+                },
+              },
+            }
+          })
+        },
+
+        setSessionStatus: (chatSessionId: string, appId: string, status: ChatbridgeAppSessionStatus, message?: string) => {
+          set((state) => {
+            const conversation = state.conversations[chatSessionId]
+            const session = conversation?.appSessions[appId]
+            if (!conversation || !session) {
+              return state
+            }
+
+            return {
+              conversations: {
+                ...state.conversations,
+                [chatSessionId]: {
+                  ...conversation,
+                  appSessions: {
+                    ...conversation.appSessions,
+                    [appId]: {
+                      ...session,
+                      status,
+                      lastError: message ?? session.lastError,
                       updatedAt: Date.now(),
                     },
                   },

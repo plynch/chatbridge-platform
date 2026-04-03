@@ -64,20 +64,25 @@ Expected local URLs:
 2. Ask to play Chess, study vocab, or practice math.
 3. Verify the app opens in the workspace.
 4. Verify the app can send state updates and completion back to chat.
-5. Open `Settings -> Saved Logins` and save Google there.
-6. In Vocab Builder or Math Defender, create a Google Calendar reminder through the platform.
+5. Open `Settings -> Account` and sign in to ChatBridge.
+6. In `Settings -> Saved Logins`, connect Google for app capabilities.
+7. In Vocab Builder or Math Defender, create a Google Calendar reminder through the platform.
 
 ## Deployment notes
 
 - The platform is deployed as a web app on Railway.
 - Third-party apps can submit themselves for review through:
   - `POST /api/chatbridge/registrations`
-- Reviewer reads require:
+- Reviewer reads and decisions require:
   - `GET /api/chatbridge/registrations`
   - `GET /api/chatbridge/registrations/:id`
+  - `POST /api/chatbridge/registrations/:id/review`
+  - `POST /api/chatbridge/registrations/:id/publish`
   - `Authorization: Bearer <CHATBRIDGE_ADMIN_TOKEN>`
-- App manifests are approved through the snapshot file at:
+- Seed app manifests still live in:
   - `src/shared/chatbridge/approvedCatalogSnapshots.json`
+- Reviewer publication records can layer published reviewed snapshots into the runtime catalog via:
+  - `GET /api/chatbridge/catalog`
 - Hosted environments should store registration requests in libsql via:
   - `CHATBRIDGE_REGISTRATION_DATABASE_URL`
   - `CHATBRIDGE_REGISTRATION_DATABASE_AUTH_TOKEN`
@@ -86,6 +91,7 @@ Expected local URLs:
 - Production app builds are promoted into:
   - `public/reviewed-apps/`
 - The reviewed snapshot manifest is generated from the platform-approved catalog snapshot, not from a mutable app deployment.
+- Saved provider logins are linked to the signed-in ChatBridge account in durable platform storage.
 - Authenticated apps do not own provider OAuth. They request platform auth and platform capabilities through the bridge.
 - Provider-backed app routes are server-enforced with short-lived signed app-session tokens.
 - Production app snapshots are embedded only from exact approved origins, not from a broad host allowlist.

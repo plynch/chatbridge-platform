@@ -78,8 +78,19 @@ Admin review endpoints:
 
 - `GET /api/chatbridge/registrations`
 - `GET /api/chatbridge/registrations/:id`
+- `POST /api/chatbridge/registrations/:id/review`
+- `POST /api/chatbridge/registrations/:id/publish`
 
-Registration is self-serve at intake time, but approval is still required before an app enters the approved catalog or becomes discoverable to the model. Read endpoints are admin-only and are intended for reviewer use, not public cross-origin access.
+Registration is self-serve at intake time, but approval is still required before an app enters the approved catalog or becomes discoverable to the model. Read and mutation endpoints are admin-only and are intended for reviewer use, not public cross-origin access.
+
+Registration records now move through explicit workflow states:
+
+- `pending`
+- `approved`
+- `rejected`
+- `published`
+
+Publication binds the approved app to a reviewed platform-hosted snapshot path under `/reviewed-apps/...`, not a mutable third-party production URL.
 
 ## Tool contract
 
@@ -119,6 +130,12 @@ Sent when the chatbot chooses an app tool.
 
 Used for platform-managed provider status like Google Calendar.
 
+Important distinction:
+
+- ChatBridge account status is platform identity
+- Saved Logins are provider connections approved apps may ask the platform to use
+- `auth.status` is about provider availability for the app, not about the whole product session by itself
+
 ### `capability.result`
 
 Returns the result of a privileged platform capability.
@@ -139,7 +156,15 @@ Sent when the app finishes and wants the chat to resume.
 
 ### `app.error`
 
-Sent when the app hits a fatal state the platform should surface.
+Sent when the app hits a platform-visible failure state.
+
+Apps may provide:
+
+- `code`
+- `recoverable`
+- `nextAction`
+
+so the platform can route the user into the correct recovery path instead of just showing a generic failure.
 
 ### `auth.request`
 
@@ -167,11 +192,11 @@ Internal endpoint that can create a signed platform session from a verified iden
 
 ### `DELETE /api/auth/session`
 
-Clears the shell session and platform-owned Google cookies.
+Signs the user out of ChatBridge. Saved provider logins are managed separately.
 
 ### `GET /api/auth/session/status`
 
-Returns current platform-session state.
+Returns current ChatBridge account session state.
 
 ### `GET /api/chatbridge/catalog`
 
@@ -188,6 +213,14 @@ Returns stored registration requests for an authenticated reviewer. Requires `Au
 ### `GET /api/chatbridge/registrations/:id`
 
 Returns one stored registration request by id for an authenticated reviewer. Requires `Authorization: Bearer <CHATBRIDGE_ADMIN_TOKEN>`.
+
+### `POST /api/chatbridge/registrations/:id/review`
+
+Records an approval or rejection decision, along with reviewer metadata and notes.
+
+### `POST /api/chatbridge/registrations/:id/publish`
+
+Publishes an approved app into the runtime catalog by binding it to a reviewed snapshot under `/reviewed-apps/...`.
 
 ### `POST /api/chatbridge/app-session-token`
 
@@ -211,7 +244,7 @@ Completes Google OAuth, stores the refresh token in the platform boundary, and b
 
 ### `GET /api/google/status`
 
-Returns whether the current platform shell has a Google provider connection.
+Returns whether the signed-in ChatBridge account has a saved Google provider connection.
 
 ### `POST /api/google/calendar/create`
 
@@ -229,7 +262,8 @@ Platform expectations:
 - reject provider-backed app requests without a valid signed app-session token
 - reject app origins outside the exact approved origin list
 - verify reviewed app manifests against the approved snapshot before embedding
-- time out and surface iframe load failures
+- move app workspaces through explicit states like `launching`, `verifying`, `loading`, `auth-required`, `timeout`, `blocked`, and `error`
+- surface recovery actions like retry, open Saved Logins, open Apps, or go back to chat instead of leaving blank iframe space
 
 App expectations:
 

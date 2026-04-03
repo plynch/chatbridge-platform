@@ -18,8 +18,21 @@ export type ChatbridgeAppPresentation = {
 }
 
 export type ChatbridgePlatformCapability = 'google-calendar.create-reminder'
-export type ChatbridgeRegistrationStatus = 'pending' | 'approved' | 'rejected'
+export type ChatbridgeRegistrationStatus = 'pending' | 'approved' | 'rejected' | 'published'
 export type ChatbridgeRegistrationEnvironment = 'staging' | 'production'
+export type ChatbridgeRegistrationReviewDecision = 'approved' | 'rejected'
+export type ChatbridgeAppErrorCode =
+  | 'auth-required'
+  | 'blocked'
+  | 'capability-denied'
+  | 'runtime-error'
+  | 'timeout'
+export type ChatbridgeAppRecoveryAction =
+  | 'back-to-chat'
+  | 'open-apps'
+  | 'open-saved-logins'
+  | 'retry'
+  | 'sign-in'
 
 export type ChatbridgeApprovedCatalogSnapshot = {
   id: string
@@ -66,10 +79,39 @@ export type ChatbridgeRegistrationRecord = {
   submitterName?: string
   submitterEmail?: string
   notes?: string
-  reviewNotes?: string
+  review?: {
+    decision: ChatbridgeRegistrationReviewDecision
+    reviewedAt: string
+    reviewerId?: string
+    reviewerName?: string
+    notes?: string
+  }
+  publication?: {
+    environment: ChatbridgeRegistrationEnvironment
+    publishedAt: string
+    reviewerId?: string
+    reviewerName?: string
+    notes?: string
+    snapshotEntryPath: string
+    snapshotManifestPath: string
+    snapshotVersion: string
+  }
 }
 
-export type ChatbridgeAppSessionStatus = 'idle' | 'ready' | 'active' | 'paused' | 'complete' | 'error'
+export type ChatbridgeAppSessionStatus =
+  | 'idle'
+  | 'launching'
+  | 'verifying'
+  | 'loading'
+  | 'ready'
+  | 'active'
+  | 'paused'
+  | 'auth-required'
+  | 'capability-pending'
+  | 'timeout'
+  | 'blocked'
+  | 'complete'
+  | 'error'
 
 export type ChatbridgeAppStateUpdatePayload = {
   summary?: string
@@ -125,6 +167,8 @@ export type ChatbridgeAuthStatusMessage = {
     status: ChatbridgeAuthStatus
     connected: boolean
     message?: string
+    accountRequired?: boolean
+    needsReconnect?: boolean
   }
 }
 
@@ -136,6 +180,8 @@ export type ChatbridgeCapabilityResultMessage = {
     ok: boolean
     data?: Record<string, unknown>
     error?: string
+    code?: ChatbridgeAppErrorCode
+    nextAction?: ChatbridgeAppRecoveryAction
   }
 }
 
@@ -166,6 +212,9 @@ export type ChatbridgeAppErrorMessage = {
   type: 'app.error'
   payload: {
     message: string
+    code?: ChatbridgeAppErrorCode
+    recoverable?: boolean
+    nextAction?: ChatbridgeAppRecoveryAction
   }
 }
 

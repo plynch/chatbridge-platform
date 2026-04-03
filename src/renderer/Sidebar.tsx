@@ -1,4 +1,4 @@
-import { ActionIcon, Box, Button, Flex, Image, NavLink, SegmentedControl, Stack, Text, Tooltip } from '@mantine/core'
+import { ActionIcon, Avatar, Box, Button, Flex, Image, NavLink, SegmentedControl, Stack, Text, Tooltip } from '@mantine/core'
 import SwipeableDrawer from '@mui/material/SwipeableDrawer'
 import {
   IconCirclePlus,
@@ -27,6 +27,7 @@ import platform from './platform'
 import { featureFlags } from './utils/feature-flags'
 import icon from './static/icon.png'
 import { settingsStore, useLanguage } from './stores/settingsStore'
+import { initializeShellAuth, useShellAuthStore } from './stores/shellAuthStore'
 import { taskSessionStore } from './stores/taskSessionStore'
 import { useUIStore } from './stores/uiStore'
 import { CHATBOX_BUILD_PLATFORM } from './variables'
@@ -56,6 +57,13 @@ export default function Sidebar() {
   const { needRoomForMacWindowControls } = useNeedRoomForMacWinControls()
   const pathname = routerState.location.pathname
   const showLauncherSidebar = pathname === '/'
+  const shellStatus = useShellAuthStore((state) => state.status)
+  const shellUser = useShellAuthStore((state) => state.user)
+  const signInWithGoogle = useShellAuthStore((state) => state.signInWithGoogle)
+
+  useEffect(() => {
+    void initializeShellAuth()
+  }, [])
 
   const handleCreateNewSession = useCallback(() => {
     navigate({ to: `/` })
@@ -265,6 +273,49 @@ export default function Sidebar() {
             </Flex>
           ) : (
             <>
+              <Box
+                px="sm"
+                py="sm"
+                mb="xs"
+                style={{
+                  border: '1px solid var(--chatbox-border-primary)',
+                  borderRadius: 16,
+                  background: 'color-mix(in srgb, var(--mantine-color-body) 94%, white 6%)',
+                }}
+              >
+                <Flex align="center" gap="sm" justify="space-between">
+                  <Flex align="center" gap="sm" style={{ minWidth: 0 }}>
+                    <Avatar radius="xl" size={32} src={shellUser?.photoURL || undefined} color="blue" variant="light">
+                      {(shellUser?.displayName || shellUser?.email || 'C').slice(0, 1)}
+                    </Avatar>
+                    <Box style={{ minWidth: 0 }}>
+                      <Text size="xs" c="chatbox-tertiary" fw={700} tt="uppercase">
+                        Account
+                      </Text>
+                      <Text size="sm" fw={600} truncate>
+                        {shellStatus === 'signed-in'
+                          ? shellUser?.displayName || shellUser?.email || 'ChatBridge account'
+                          : 'Signed out'}
+                      </Text>
+                    </Box>
+                  </Flex>
+                  {shellStatus === 'signed-in' ? (
+                    <Button variant="subtle" size="compact-sm" radius="xl" onClick={() => navigateToSettings('/')}>
+                      Manage
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="light"
+                      size="compact-sm"
+                      radius="xl"
+                      loading={shellStatus === 'signing-in' || shellStatus === 'loading'}
+                      onClick={() => void signInWithGoogle()}
+                    >
+                      Sign in
+                    </Button>
+                  )}
+                </Flex>
+              </Box>
               <NavLink
                 c="chatbox-secondary"
                 className="rounded"

@@ -35,6 +35,8 @@ import './setup/ga_init'
 // 引入保护代码
 import './setup/protect'
 import { QueryClientProvider } from '@tanstack/react-query'
+import { initializeApprovedCatalog } from './features/chatbridge/approvedCatalog'
+import { initializeShellAuth } from './stores/shellAuthStore'
 import { initLastUsedModelStore } from './stores/lastUsedModelStore'
 import { initSettingsStore } from './stores/settingsStore'
 
@@ -80,7 +82,7 @@ initializeApp()
   })
   .finally(async () => {
     // 等待settings初始化完成，避免闪屏
-    const [settings] = await Promise.all([initSettingsStore(), initLastUsedModelStore()])
+    const [settings] = await Promise.all([initSettingsStore(), initLastUsedModelStore(), initializeShellAuth()])
     i18n.changeLanguage(settings.language)
     // 初始化完成，可以开始渲染
     ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
@@ -104,6 +106,8 @@ initializeApp()
         }
       })
     }
+
+    void initializeApprovedCatalog()
   })
 
 // If you want to start measuring performance in your app, pass a function

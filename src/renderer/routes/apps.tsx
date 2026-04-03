@@ -4,7 +4,7 @@ import { IconArrowRight, IconLock, IconSparkles } from '@tabler/icons-react'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useCallback } from 'react'
 import Page from '@/components/layout/Page'
-import { approvedAppCatalog } from '@/features/chatbridge/approvedCatalog'
+import { useApprovedAppCatalog } from '@/features/chatbridge/approvedCatalog'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
 import { createSession as createSessionStore } from '@/stores/chatStore'
 import { chatbridgeAppStore } from '@/stores/chatbridgeAppStore'
@@ -17,6 +17,7 @@ export const Route = createFileRoute('/apps')({
 
 function RouteComponent() {
   const navigate = useNavigate()
+  const approvedAppCatalog = useApprovedAppCatalog()
 
   const launchApp = useCallback(
     async (manifest: ChatbridgeApprovedAppManifest) => {

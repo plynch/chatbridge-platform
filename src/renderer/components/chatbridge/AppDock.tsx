@@ -1,4 +1,6 @@
 import type {
+  ChatbridgeAppRecoveryAction,
+  ChatbridgeAppSessionStatus,
   ChatbridgeAppToPlatformMessage,
   ChatbridgeCapabilityRequestMessage,
   ChatbridgeCapabilityResultMessage,
@@ -11,7 +13,7 @@ import { createMessage } from '@shared/types'
 import { IconApps, IconChevronDown, IconPlayerPause, IconSparkles } from '@tabler/icons-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
-import { approvedAppCatalog, getApprovedAppManifest } from '@/features/chatbridge/approvedCatalog'
+import { getApprovedAppManifest, useApprovedAppCatalog } from '@/features/chatbridge/approvedCatalog'
 import { insertMessage } from '@/stores/session/messages'
 import { add as addToast } from '@/stores/toastActions'
 import { chatbridgeAppStore, useChatbridgeAppStore } from '@/stores/chatbridgeAppStore'
@@ -19,6 +21,12 @@ import { chatbridgeAppStore, useChatbridgeAppStore } from '@/stores/chatbridgeAp
 type AppDockProps = {
   sessionId: string
   showStarterChips?: boolean
+}
+
+type WorkspaceRecoveryState = {
+  status: ChatbridgeAppSessionStatus
+  message: string
+  nextAction?: ChatbridgeAppRecoveryAction
 }
 
 function buildAppUrl(entryUrl: string, chatSessionId: string, appSessionId: string) {
@@ -102,6 +110,7 @@ async function verifyRemoteManifestSnapshot(manifest: NonNullable<ReturnType<typ
 
 export default function AppDock({ sessionId, showStarterChips = false }: AppDockProps) {
   const navigate = useNavigate()
+  const approvedAppCatalog = useApprovedAppCatalog()
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const pendingGoogleAuthRef = useRef<{ appId: string; requestId: string } | null>(null)
   const googleAuthWatchRef = useRef<number | null>(null)
@@ -113,6 +122,7 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
   const [platformGoogleStatus, setPlatformGoogleStatus] = useState<'unknown' | 'disconnected' | 'connecting' | 'connected' | 'error'>(
     'unknown'
   )
+  const [workspaceRecoveryState, setWorkspaceRecoveryState] = useState<WorkspaceRecoveryState | null>(null)
 
   const conversation = useChatbridgeAppStore((state) => state.conversations[sessionId])
   const ensureConversation = useChatbridgeAppStore((state) => state.ensureConversation)
@@ -121,9 +131,9 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
   const markReady = useChatbridgeAppStore((state) => state.markReady)
   const updateState = useChatbridgeAppStore((state) => state.updateState)
   const completeApp = useChatbridgeAppStore((state) => state.completeApp)
-  const markError = useChatbridgeAppStore((state) => state.markError)
   const markInvocationDelivered = useChatbridgeAppStore((state) => state.markInvocationDelivered)
   const pauseActiveApp = useChatbridgeAppStore((state) => state.pauseActiveApp)
+  const setSessionStatus = useChatbridgeAppStore((state) => state.setSessionStatus)
 
   useEffect(() => {
     ensureConversation(sessionId)
@@ -162,7 +172,7 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
       approvedAppCatalog.filter((app) =>
         ['calculator', 'chess', 'vocab-builder', 'math-defender'].includes(app.id)
       ),
-    []
+    [approvedAppCatalog]
   )
 
   const platformInitMessage = useMemo<ChatbridgePlatformInitMessage | null>(() => {
@@ -266,6 +276,17 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
     }
   }, [])
 
+  const updateWorkspaceState = useCallback(
+    (status: ChatbridgeAppSessionStatus, message: string, nextAction?: ChatbridgeAppRecoveryAction) => {
+      if (!activeManifest?.id) {
+        return
+      }
+      setWorkspaceRecoveryState({ status, message, nextAction })
+      setSessionStatus(sessionId, activeManifest.id, status, message)
+    },
+    [activeManifest?.id, sessionId, setSessionStatus]
+  )
+
   const readPlatformGoogleStatus = useCallback(async () => {
     try {
       const response = await fetch('/api/google/status', {
@@ -345,6 +366,7 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
           const payload = (await response.json()) as { connected?: boolean; configured?: boolean }
           if (payload.configured === false) {
             setPlatformGoogleStatus('error')
+            updateWorkspaceState('error', 'Google is not configured on the platform yet.')
             sendAuthStatus({
               type: 'auth.status',
               payload: {
@@ -359,6 +381,9 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
           }
           const connected = Boolean(payload.connected)
           setPlatformGoogleStatus(connected ? 'connected' : 'disconnected')
+          if (!connected && (payload as { accountRequired?: boolean }).accountRequired) {
+            updateWorkspaceState('auth-required', 'Sign in to ChatBridge first, then reconnect Google in Saved Logins.', 'sign-in')
+          }
           sendAuthStatus({
             type: 'auth.status',
             payload: {
@@ -366,10 +391,13 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
               provider: 'google',
               status: connected ? 'connected' : 'disconnected',
               connected,
+              accountRequired: Boolean((payload as { accountRequired?: boolean }).accountRequired),
+              needsReconnect: Boolean((payload as { needsReconnect?: boolean }).needsReconnect),
             },
           })
         } catch (error) {
           setPlatformGoogleStatus('error')
+          updateWorkspaceState('error', error instanceof Error ? error.message : 'Failed to read Google connection status.')
           sendAuthStatus({
             type: 'auth.status',
             payload: {
@@ -431,6 +459,7 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
       pendingGoogleAuthRef.current = { appId: manifest.id, requestId: message.payload.requestId }
       clearGoogleAuthWatch()
       setPlatformGoogleStatus('connecting')
+      updateWorkspaceState('auth-required', 'Reconnect Google in Saved Logins to keep going.', 'open-saved-logins')
       sendAuthStatus({
         type: 'auth.status',
         payload: {
@@ -445,7 +474,7 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
       authUrl.searchParams.set('returnTo', `${window.location.pathname}${window.location.search}`)
       window.location.assign(authUrl.toString())
     },
-    [clearGoogleAuthWatch, getAppSessionToken, sendAuthStatus]
+    [clearGoogleAuthWatch, getAppSessionToken, sendAuthStatus, updateWorkspaceState]
   )
 
   const handleCapabilityRequest = useCallback(
@@ -477,6 +506,7 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
       }
 
       try {
+        updateWorkspaceState('capability-pending', 'Creating your Google Calendar reminder...')
         const appSessionToken = await getAppSessionToken()
         const response = await fetch('/api/chatbridge/capabilities/google-calendar/create', {
           method: 'POST',
@@ -493,6 +523,11 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
         }
 
         if (!response.ok) {
+          if (payload.code === 'google_reconnect_required') {
+            updateWorkspaceState('auth-required', payload.error || 'Reconnect Google in Saved Logins to keep going.', 'open-saved-logins')
+          } else {
+            updateWorkspaceState('error', payload.error || 'Failed to create reminder', 'retry')
+          }
           sendCapabilityResult({
             type: 'capability.result',
             payload: {
@@ -500,11 +535,15 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
               capability: message.payload.capability,
               ok: false,
               error: payload.error || 'Failed to create reminder',
+              code: payload.code as ChatbridgeCapabilityResultMessage['payload']['code'],
+              nextAction: payload.code === 'google_reconnect_required' ? 'open-saved-logins' : 'retry',
             },
           })
           return
         }
 
+        setWorkspaceRecoveryState(null)
+        setSessionStatus(sessionId, manifest.id, 'active')
         sendCapabilityResult({
           type: 'capability.result',
           payload: {
@@ -515,6 +554,7 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
           },
         })
       } catch (error) {
+        updateWorkspaceState('error', error instanceof Error ? error.message : 'Failed to create reminder', 'retry')
         sendCapabilityResult({
           type: 'capability.result',
           payload: {
@@ -526,7 +566,7 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
         })
       }
     },
-    [getAppSessionToken, sendCapabilityResult]
+    [getAppSessionToken, sendCapabilityResult, updateWorkspaceState]
   )
 
   const startPlatformGoogleConnect = useCallback(() => {
@@ -542,6 +582,7 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
   useEffect(() => {
     if (!workspaceRequested || !activeManifest || !activeSession || !activeWorkspaceKey) {
       setIsVerifyingRemoteApp(false)
+      setWorkspaceRecoveryState(null)
       return
     }
 
@@ -559,6 +600,7 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
     let cancelled = false
     setIsVerifyingRemoteApp(true)
     setIframeLoadError(null)
+    updateWorkspaceState('verifying', `Checking approved ${activeManifest.name} app...`)
 
     void verifyRemoteManifestSnapshot(activeManifest)
       .then(() => {
@@ -567,6 +609,7 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
         }
         setVerifiedRemoteAppKey(activeWorkspaceKey)
         setIsVerifyingRemoteApp(false)
+        updateWorkspaceState('loading', `Opening ${activeManifest.name}...`)
       })
       .catch((error) => {
         if (cancelled) {
@@ -574,13 +617,15 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
         }
         setVerifiedRemoteAppKey(null)
         setIsVerifyingRemoteApp(false)
-        setIframeLoadError(error instanceof Error ? error.message : `${activeManifest.name} failed approval verification.`)
+        const message = error instanceof Error ? error.message : `${activeManifest.name} failed approval verification.`
+        setIframeLoadError(message)
+        updateWorkspaceState('blocked', message, 'open-apps')
       })
 
     return () => {
       cancelled = true
     }
-  }, [activeManifest, activeSession, activeWorkspaceKey, verifiedRemoteAppKey, workspaceRequested])
+  }, [activeManifest, activeSession, activeWorkspaceKey, updateWorkspaceState, verifiedRemoteAppKey, workspaceRequested])
 
   useEffect(() => {
     if (!canRenderActiveApp || !activeManifest?.id || !activeSession?.appSessionId) {
@@ -589,14 +634,17 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
 
     setIframeLoadError(null)
     clearIframeLoadTimeout()
+    updateWorkspaceState('loading', `Loading ${activeManifest.name}...`)
     iframeLoadTimeoutRef.current = window.setTimeout(() => {
-      setIframeLoadError(`${activeManifest.name} took too long to load. Try reloading the app.`)
+      const message = `${activeManifest.name} took too long to load. Try reloading the app.`
+      setIframeLoadError(message)
+      updateWorkspaceState('timeout', message, 'retry')
     }, 15000)
 
     return () => {
       clearIframeLoadTimeout()
     }
-  }, [activeManifest?.id, activeSession?.appSessionId, canRenderActiveApp, clearIframeLoadTimeout, iframeNonce])
+  }, [activeManifest?.id, activeSession?.appSessionId, canRenderActiveApp, clearIframeLoadTimeout, iframeNonce, updateWorkspaceState])
 
   useEffect(() => {
     if (!activeManifest || !activeSession) {
@@ -636,23 +684,36 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
         case 'app.ready':
           clearIframeLoadTimeout()
           setIframeLoadError(null)
+          setWorkspaceRecoveryState(null)
           markReady(sessionId, manifest.id, message.payload?.summary)
           break
         case 'app.state.update':
           clearIframeLoadTimeout()
           setIframeLoadError(null)
+          setWorkspaceRecoveryState(null)
           updateState(sessionId, manifest.id, message.payload)
           break
         case 'app.complete':
           clearIframeLoadTimeout()
           setIframeLoadError(null)
+          setWorkspaceRecoveryState(null)
           completeApp(sessionId, manifest.id, message.payload)
           void insertMessage(sessionId, createMessage('assistant', `${manifest.name}: ${message.payload.summary}`))
           addToast(`${manifest.name}: ${message.payload.summary}`)
           setDockOpen(sessionId, false)
           break
         case 'app.error':
-          markError(sessionId, manifest.id, message.payload.message)
+          updateWorkspaceState(
+            message.payload.code === 'auth-required'
+              ? 'auth-required'
+              : message.payload.code === 'blocked'
+                ? 'blocked'
+                : message.payload.code === 'timeout'
+                  ? 'timeout'
+                  : 'error',
+            message.payload.message,
+            message.payload.nextAction
+          )
           addToast(`${manifest.name}: ${message.payload.message}`)
           break
         case 'auth.request':
@@ -666,7 +727,7 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
 
     window.addEventListener('message', handleAppMessage)
     return () => window.removeEventListener('message', handleAppMessage)
-  }, [activeManifest, activeSession, clearIframeLoadTimeout, completeApp, handleCapabilityRequest, handleGoogleAuthRequest, markError, markReady, sessionId, updateState])
+  }, [activeManifest, activeSession, clearIframeLoadTimeout, completeApp, handleCapabilityRequest, handleGoogleAuthRequest, markReady, sessionId, updateState, updateWorkspaceState])
 
   useEffect(() => {
     if (!supportsGoogleCalendarConnection) {
@@ -689,6 +750,7 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
 
     if (authState === 'connected') {
       setPlatformGoogleStatus('connected')
+      setWorkspaceRecoveryState(null)
       broadcastGoogleStatus('connected')
       addToast('Google saved in platform logins.')
       void readPlatformGoogleStatus()
@@ -698,9 +760,16 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
     pendingGoogleAuthRef.current = null
     clearGoogleAuthWatch()
     setPlatformGoogleStatus('error')
+    if (authState === 'accountRequired') {
+      updateWorkspaceState('auth-required', 'Sign in to ChatBridge first, then reconnect Google in Saved Logins.', 'sign-in')
+      broadcastGoogleStatus('error', 'Sign in to ChatBridge first.')
+      addToast('Sign in to ChatBridge first.')
+      return
+    }
+    updateWorkspaceState('auth-required', 'Reconnect Google in Saved Logins to keep going.', 'open-saved-logins')
     broadcastGoogleStatus('error', 'Google connection failed.')
     addToast('Google connection failed.')
-  }, [broadcastGoogleStatus, clearGoogleAuthWatch, readPlatformGoogleStatus])
+  }, [broadcastGoogleStatus, clearGoogleAuthWatch, readPlatformGoogleStatus, updateWorkspaceState])
 
   useEffect(() => {
     function handleGoogleAuthPopupMessage(event: MessageEvent<unknown>) {
@@ -725,6 +794,11 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
 
       const isConnected = message.payload?.status === 'connected'
       setPlatformGoogleStatus(isConnected ? 'connected' : 'error')
+      if (isConnected) {
+        setWorkspaceRecoveryState(null)
+      } else {
+        updateWorkspaceState('auth-required', message.payload?.message || 'Google connection failed.', 'open-saved-logins')
+      }
       broadcastGoogleStatus(isConnected ? 'connected' : 'error', isConnected ? undefined : message.payload?.message || 'Google connection failed.')
 
       if (!pendingRequest) {
@@ -748,11 +822,14 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
       clearGoogleAuthWatch()
       window.removeEventListener('message', handleGoogleAuthPopupMessage)
     }
-  }, [broadcastGoogleStatus, clearGoogleAuthWatch, sendAuthStatus])
+  }, [broadcastGoogleStatus, clearGoogleAuthWatch, sendAuthStatus, updateWorkspaceState])
 
   const onLoadIframe = useCallback(() => {
     clearIframeLoadTimeout()
     setIframeLoadError(null)
+    if (activeManifest) {
+      setSessionStatus(sessionId, activeManifest.id, 'loading', `Loading ${activeManifest.name}...`)
+    }
     if (platformInitMessage) {
       postToActiveApp(platformInitMessage)
     }
@@ -771,7 +848,7 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
         }
       }, 50)
     }
-  }, [activeManifest, activeSession, clearIframeLoadTimeout, markInvocationDelivered, platformInitMessage, postToActiveApp, sessionId])
+  }, [activeManifest, activeSession, clearIframeLoadTimeout, markInvocationDelivered, platformInitMessage, postToActiveApp, sessionId, setSessionStatus])
 
   useEffect(() => {
     if (
@@ -844,6 +921,34 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
     }
   }, [conversation, pauseActiveApp, sessionId, setDockOpen])
 
+  const runRecoveryAction = useCallback(
+    (action?: ChatbridgeAppRecoveryAction) => {
+      switch (action) {
+        case 'retry':
+          setIframeLoadError(null)
+          setWorkspaceRecoveryState(null)
+          if (activeManifest) {
+            setSessionStatus(sessionId, activeManifest.id, 'loading', `Retrying ${activeManifest.name}...`)
+          }
+          setIframeNonce((value) => value + 1)
+          return
+        case 'open-apps':
+          void navigate({ to: '/apps' })
+          return
+        case 'back-to-chat':
+          setDockOpen(sessionId, false)
+          return
+        case 'open-saved-logins':
+        case 'sign-in':
+          void navigate({ to: '/settings' })
+          return
+        default:
+          return
+      }
+    },
+    [activeManifest, navigate, sessionId, setDockOpen, setSessionStatus]
+  )
+
   const renderGoogleConnectionControl = () => {
     if (!supportsGoogleCalendarConnection) {
       return null
@@ -879,13 +984,17 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
     const iconForeground = activeManifest.presentation?.iconForeground || '#10203b'
     const launchMessage = iframeLoadError
       ? iframeLoadError
-      : !activeSession
-        ? `Starting ${activeManifest.name}...`
-        : isVerifyingRemoteApp
-          ? `Checking approved ${activeManifest.name} app...`
-          : canRenderActiveApp
-            ? ''
-            : `Opening ${activeManifest.name}...`
+      : workspaceRecoveryState?.message
+        ? workspaceRecoveryState.message
+        : !activeSession
+          ? `Starting ${activeManifest.name}...`
+          : isVerifyingRemoteApp
+            ? `Checking approved ${activeManifest.name} app...`
+            : canRenderActiveApp
+              ? ''
+              : `Opening ${activeManifest.name}...`
+    const workspaceStatus = workspaceRecoveryState?.status || activeSession?.status || (isVerifyingRemoteApp ? 'verifying' : 'launching')
+    const showWorkspaceOverlay = !canRenderActiveApp || ['launching', 'verifying', 'loading', 'auth-required', 'capability-pending', 'timeout', 'blocked', 'error'].includes(workspaceStatus)
 
     return (
       <div className="flex min-h-0 flex-1 flex-col bg-[var(--mantine-color-body)]">
@@ -896,20 +1005,74 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
             </div>
           )}
           {canRenderActiveApp && activeSession ? (
-            <iframe
-              key={`${activeManifest.id}-${iframeNonce}`}
-              ref={iframeRef}
-              title={activeManifest.name}
-              src={buildAppUrl(activeManifest.entryUrl, sessionId, activeSession.appSessionId)}
-              className="h-full w-full bg-transparent"
-              sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox"
-              allow="clipboard-read; clipboard-write"
-              onLoad={onLoadIframe}
-              onError={() => {
-                clearIframeLoadTimeout()
-                setIframeLoadError(`${activeManifest.name} failed to load.`)
-              }}
-            />
+            <div className="relative h-full w-full">
+              <iframe
+                key={`${activeManifest.id}-${iframeNonce}`}
+                ref={iframeRef}
+                title={activeManifest.name}
+                src={buildAppUrl(activeManifest.entryUrl, sessionId, activeSession.appSessionId)}
+                className="h-full w-full bg-transparent"
+                sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox"
+                allow="clipboard-read; clipboard-write"
+                onLoad={onLoadIframe}
+                onError={() => {
+                  clearIframeLoadTimeout()
+                  const message = `${activeManifest.name} failed to load.`
+                  setIframeLoadError(message)
+                  updateWorkspaceState('error', message, 'retry')
+                }}
+              />
+              {showWorkspaceOverlay && (
+                <div className="absolute inset-0 flex items-center justify-center px-6 py-10">
+                  <div className="flex w-full max-w-xl flex-col items-center rounded-[32px] border border-[rgba(27,31,35,0.08)] bg-[rgba(255,255,255,0.9)] px-8 py-10 text-center shadow-[0_24px_60px_rgba(28,35,59,0.12)] backdrop-blur-sm">
+                    <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--mantine-color-blue-7)]">
+                      {workspaceStatus === 'auth-required'
+                        ? 'Action needed'
+                        : workspaceStatus === 'capability-pending'
+                          ? 'Working'
+                          : workspaceStatus === 'timeout'
+                            ? 'Timeout'
+                            : workspaceStatus === 'blocked'
+                              ? 'Blocked'
+                              : workspaceStatus === 'error'
+                                ? 'Something went wrong'
+                                : 'Opening app'}
+                    </div>
+                    <h2 className="text-[30px] font-extrabold tracking-[-0.04em] text-[var(--mantine-color-text)]">
+                      {activeManifest.name}
+                    </h2>
+                    <p className="mt-3 max-w-md text-sm leading-6 text-[var(--mantine-color-dimmed)]">{launchMessage}</p>
+                    <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                      {(workspaceRecoveryState?.nextAction === 'retry' || workspaceStatus === 'timeout' || workspaceStatus === 'error') && (
+                        <button
+                          type="button"
+                          className="rounded-full bg-[var(--mantine-color-dark-8)] px-4 py-2 text-sm font-medium text-white"
+                          onClick={() => runRecoveryAction('retry')}
+                        >
+                          Retry
+                        </button>
+                      )}
+                      {(workspaceRecoveryState?.nextAction === 'open-saved-logins' || workspaceRecoveryState?.nextAction === 'sign-in' || workspaceStatus === 'auth-required') && (
+                        <button
+                          type="button"
+                          className="rounded-full border border-[var(--mantine-color-gray-3)] px-4 py-2 text-sm font-medium"
+                          onClick={() => runRecoveryAction(workspaceRecoveryState?.nextAction || 'open-saved-logins')}
+                        >
+                          {workspaceRecoveryState?.nextAction === 'sign-in' ? 'Open Account' : 'Open Saved Logins'}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="rounded-full border border-[var(--mantine-color-gray-3)] px-4 py-2 text-sm font-medium"
+                        onClick={() => runRecoveryAction(workspaceRecoveryState?.nextAction === 'open-apps' ? 'open-apps' : 'back-to-chat')}
+                      >
+                        {workspaceRecoveryState?.nextAction === 'open-apps' ? 'Open Apps' : 'Back to chat'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
           ) : (
             <div className="flex h-full items-center justify-center px-6 py-10">
               <div className="flex w-full max-w-xl flex-col items-center rounded-[32px] border border-[rgba(27,31,35,0.08)] bg-[rgba(255,255,255,0.78)] px-8 py-10 text-center shadow-[0_24px_60px_rgba(28,35,59,0.12)] backdrop-blur-sm">
@@ -944,11 +1107,33 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
                   <span>{launchMessage || `${activeManifest.name} is ready.`}</span>
                 </div>
 
-                {!iframeLoadError && (
-                  <p className="mt-4 text-xs text-[var(--mantine-color-dimmed)]">
-                    Stay here for a moment while ChatBridge gets the workspace ready.
-                  </p>
-                )}
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+                  {(workspaceRecoveryState?.nextAction === 'retry' || workspaceStatus === 'timeout' || workspaceStatus === 'error') && (
+                    <button
+                      type="button"
+                      className="rounded-full bg-[var(--mantine-color-dark-8)] px-4 py-2 text-sm font-medium text-white"
+                      onClick={() => runRecoveryAction('retry')}
+                    >
+                      Retry
+                    </button>
+                  )}
+                  {(workspaceRecoveryState?.nextAction === 'open-saved-logins' || workspaceRecoveryState?.nextAction === 'sign-in' || workspaceStatus === 'auth-required') && (
+                    <button
+                      type="button"
+                      className="rounded-full border border-[var(--mantine-color-gray-3)] px-4 py-2 text-sm font-medium"
+                      onClick={() => runRecoveryAction(workspaceRecoveryState?.nextAction || 'open-saved-logins')}
+                    >
+                      {workspaceRecoveryState?.nextAction === 'sign-in' ? 'Open Account' : 'Open Saved Logins'}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="rounded-full border border-[var(--mantine-color-gray-3)] px-4 py-2 text-sm font-medium"
+                    onClick={() => runRecoveryAction(workspaceRecoveryState?.nextAction === 'open-apps' ? 'open-apps' : 'back-to-chat')}
+                  >
+                    {workspaceRecoveryState?.nextAction === 'open-apps' ? 'Open Apps' : 'Back to chat'}
+                  </button>
+                </div>
               </div>
             </div>
           )}

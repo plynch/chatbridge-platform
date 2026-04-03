@@ -60,25 +60,36 @@ This means the current MVP is closer to an **approved catalog** than an open mar
 
 ## Registration Model
 
-### Current MVP
+### Current workflow
 
-Apps can now register themselves for review through a public intake API, and approved apps then flow into the approved manifest snapshot.
+Apps can now register themselves for review through a public intake API, and reviewers can move those records through approval and publication before they enter the runtime catalog.
 
 Registration intake endpoints:
 
 - `POST /api/chatbridge/registrations`
 - `GET /api/chatbridge/registrations`
 - `GET /api/chatbridge/registrations/:id`
+- `POST /api/chatbridge/registrations/:id/review`
+- `POST /api/chatbridge/registrations/:id/publish`
 
-The intake API accepts a `manifestUrl`, fetches that manifest, validates the declared tools/auth/capabilities, and stores a pending registration record for review.
+The intake API accepts a `manifestUrl`, fetches that manifest, validates the declared tools/auth/capabilities, and stores a registration record for review.
 
 Important boundary:
 
 - `POST /api/chatbridge/registrations` is public intake
 - `GET /api/chatbridge/registrations*` is reviewer-only and requires an admin bearer token
+- `POST /api/chatbridge/registrations/:id/review` records `approved` or `rejected` with reviewer notes
+- `POST /api/chatbridge/registrations/:id/publish` binds an approved app to a reviewed snapshot under `/reviewed-apps/...`
 - hosted environments should use durable libsql-backed storage for registration requests
 
-Approved apps still flow through the approved manifest snapshot.
+Registration records now move through explicit workflow states:
+
+- `pending`
+- `approved`
+- `rejected`
+- `published`
+
+Seed apps still flow through the approved manifest snapshot file, and published registration records are layered into the runtime catalog exposed by the platform.
 
 Current source of truth:
 
@@ -219,6 +230,12 @@ This is intentionally small. The platform does not try to mirror every internal 
 
 For provider-backed app actions, the browser bridge is not the only check. The shell first mints a short-lived signed app-session token and the server re-checks the approved app’s allowed providers and capabilities before doing privileged work.
 
+The platform also uses the bridge to normalize recovery:
+
+- apps can send `app.error` with a structured `code` and `nextAction`
+- the workspace moves through states like `launching`, `verifying`, `loading`, `auth-required`, `timeout`, `blocked`, and `error`
+- the user sees explicit recovery actions like retrying, opening Saved Logins, opening Apps, or going back to chat instead of a blank iframe panel
+
 ## Typical Lifecycle
 
 ```mermaid
@@ -334,8 +351,9 @@ Apps do **not** own provider OAuth flows directly.
 
 Instead:
 
-- the platform owns saved provider logins
-- the platform maintains an internal signed shell session
+- the platform owns a real ChatBridge account/session
+- the platform keeps saved provider logins separate from that account
+- the platform links saved provider logins to the signed-in ChatBridge account
 - the platform owns provider OAuth
 - the platform owns token storage
 - the platform owns token refresh
@@ -432,11 +450,11 @@ Together, these apps demonstrate:
 
 The current system is strong enough for early submission, but it is important to be honest about the remaining gaps:
 
-1. **Registration is approval-based, not self-serve**
-- developers cannot yet register new apps automatically through a public API
+1. **Publication is approval-based, not self-publishing**
+- developers can submit manifests programmatically, but they cannot publish themselves directly into production
 
 2. **Safety review is mostly architectural, not human-moderation tooling**
-- the platform has strong boundaries, but not a full teacher/admin review console yet
+- the platform has strong boundaries and now has a minimal admin review console, but not a full teacher/admin moderation suite
 
 3. **State awareness depends on app summaries**
 - the chatbot only knows what apps report through the bridge

@@ -14,6 +14,7 @@ const publicDir = path.resolve(__dirname, '../public')
 const approvedCatalogPath = path.resolve(__dirname, '../src/shared/chatbridge/approvedCatalogSnapshots.json')
 const registrationStorageDir = process.env.CHATBRIDGE_REGISTRATION_STORAGE_DIR || path.resolve(__dirname, '../.chatbridge-data')
 const registrationStorePath = path.join(registrationStorageDir, 'registration-requests.json')
+const providerConnectionStorePath = path.join(registrationStorageDir, 'provider-connections.json')
 const registrationDatabaseUrl = process.env.CHATBRIDGE_REGISTRATION_DATABASE_URL || ''
 const registrationDatabaseAuthToken = process.env.CHATBRIDGE_REGISTRATION_DATABASE_AUTH_TOKEN || ''
 const registrationAdminToken = process.env.CHATBRIDGE_ADMIN_TOKEN || ''
@@ -238,26 +239,6 @@ function getRequestOrigin(req) {
   return `${protocol}://${req.headers.host || 'localhost'}`
 }
 
-function buildProviderBackedShellSession(provider, providerState) {
-  if (!providerState?.refreshToken) {
-    return null
-  }
-
-  const uid =
-    typeof providerState.uid === 'string' && providerState.uid
-      ? providerState.uid
-      : createHash('sha256').update(`${provider}:${providerState.refreshToken}`).digest('hex')
-
-  return {
-    uid,
-    email: providerState.email || null,
-    displayName: providerState.displayName || null,
-    photoURL: providerState.picture || null,
-    provider,
-    connectedAt: providerState.connectedAt || Date.now(),
-  }
-}
-
 function shortUid(value) {
   if (typeof value !== 'string' || !value) {
     return null
@@ -455,12 +436,6 @@ async function verifyFirebaseIdToken(idToken) {
 }
 
 function getShellSession(req) {
-  const googleTokens = getEncryptedCookie(req, GOOGLE_TOKEN_COOKIE)
-  const providerBackedSession = buildProviderBackedShellSession('google', googleTokens)
-  if (providerBackedSession?.uid) {
-    return providerBackedSession
-  }
-
   const session = getEncryptedCookie(req, SHELL_SESSION_COOKIE)
   if (session?.uid) {
     return session
@@ -485,38 +460,16 @@ function ensureShellSession(req, res) {
 function requireShellSession(req, res) {
   const session = ensureShellSession(req, res)
   if (!session) {
-    sendJson(res, 401, { error: 'Save a provider login first' })
+    sendJson(res, 401, { error: 'Sign in to ChatBridge first.' })
     return null
   }
   return session
-}
-
-function getGoogleTokensForShellSession(req, shellSession) {
-  const tokens = getEncryptedCookie(req, GOOGLE_TOKEN_COOKIE)
-  if (!tokens?.refreshToken || !shellSession?.uid) {
-    return null
-  }
-
-  const normalizedUid =
-    typeof tokens.uid === 'string' && tokens.uid
-      ? tokens.uid
-      : buildProviderBackedShellSession('google', tokens)?.uid
-
-  if (!normalizedUid || normalizedUid !== shellSession.uid) {
-    return null
-  }
-
-  return {
-    ...tokens,
-    uid: normalizedUid,
-  }
 }
 
 async function handleShellSession(req, res) {
   if (req.method === 'DELETE') {
     clearCookie(res, req, SHELL_SESSION_COOKIE)
     clearCookie(res, req, GOOGLE_STATE_COOKIE)
-    clearCookie(res, req, GOOGLE_TOKEN_COOKIE)
     return sendJson(res, 200, { ok: true, signedIn: false })
   }
 
@@ -611,13 +564,14 @@ function handlePublicConfig(_req, res) {
   })
 }
 
-function getSavedLoginProviders(req) {
+async function getSavedLoginProviders(req) {
   const shellSession = getShellSession(req)
-  const googleTokens = getGoogleTokensForShellSession(req, shellSession)
+  const googleTokens = shellSession ? await getGoogleTokensForShellSession(shellSession) : null
   const googleConfigured = isGooglePlatformConfigured()
   const googleHasRefreshToken = Boolean(googleTokens?.refreshToken)
   const googleHasCalendarScope = hasRequiredGoogleCalendarScope(googleTokens?.scope)
   const googleConnected = googleHasRefreshToken && googleHasCalendarScope
+  const accountRequired = !shellSession?.uid
 
   return [
     {
@@ -636,13 +590,16 @@ function getSavedLoginProviders(req) {
         : null,
       message: googleConfigured
         ? googleConnected
-          ? 'Saved on this browser for approved Google-backed tools.'
+          ? 'Saved on this ChatBridge account for approved Google-backed tools.'
+          : accountRequired
+            ? 'Sign in to ChatBridge first, then connect Google for approved reminder tools.'
           : googleHasRefreshToken
             ? 'Reconnect Google to grant Calendar access for approved reminder tools.'
-          : 'Save this login once, then approved apps can ask the platform to use it.'
+          : 'Connect Google on this ChatBridge account, then approved apps can ask the platform to use it.'
         : 'Google is not configured on this deployment yet.',
       actionStartPath: `/api/google/start?appOrigin=${encodeURIComponent(getRequestOrigin(req))}`,
       actionDisconnectPath: '/api/google/connection',
+      requiresAccount: accountRequired,
     },
     {
       id: 'microsoft',
@@ -659,10 +616,10 @@ function getSavedLoginProviders(req) {
   ]
 }
 
-function handleAuthProviders(req, res) {
+async function handleAuthProviders(req, res) {
   ensureShellSession(req, res)
   return sendJson(res, 200, {
-    providers: getSavedLoginProviders(req),
+    providers: await getSavedLoginProviders(req),
   })
 }
 
@@ -708,6 +665,16 @@ function sanitizeReturnToPath(value) {
 async function handleGoogleAuthStart(req, res, url) {
   const appOrigin = url.searchParams.get('appOrigin') || ''
   const returnTo = sanitizeReturnToPath(url.searchParams.get('returnTo'))
+  const shellSession = ensureShellSession(req, res)
+  if (!shellSession) {
+    if (returnTo) {
+      res.writeHead(302, { Location: `${returnTo}${returnTo.includes('?') ? '&' : '?'}googleAuth=accountRequired` })
+      res.end()
+      return
+    }
+    return sendJson(res, 401, { error: 'Sign in to ChatBridge first.' })
+  }
+
   if (!(await isAllowedPluginOrigin(appOrigin, getRequestOrigin(req), { allowPlatformOrigin: true }))) {
     return sendJson(res, 400, { error: 'Missing or invalid app origin' })
   }
@@ -728,13 +695,12 @@ async function handleGoogleAuthStart(req, res, url) {
     )
   }
 
-  const existingTokens = getEncryptedCookie(req, GOOGLE_TOKEN_COOKIE)
+  const existingTokens = await getGoogleTokensForShellSession(shellSession)
   if (existingTokens?.refreshToken && !hasRequiredGoogleCalendarScope(existingTokens?.scope)) {
-    clearCookie(res, req, GOOGLE_TOKEN_COOKIE)
+    await deleteProviderConnection(shellSession.uid, 'google')
   }
 
   const { state, authUrl } = buildGoogleAuthUrl(req, appOrigin)
-  const shellSession = getShellSession(req)
   setEncryptedCookie(
     res,
     req,
@@ -771,7 +737,11 @@ async function handleGoogleAuthCallback(req, res, url) {
   }
 
   try {
-    const previousTokens = getEncryptedCookie(req, GOOGLE_TOKEN_COOKIE)
+    const shellSession =
+      storedState.shellUid && typeof storedState.shellUid === 'string'
+        ? { uid: storedState.shellUid }
+        : null
+    const previousTokens = shellSession ? await getGoogleTokensForShellSession(shellSession) : null
     const tokenResponse = await fetchGoogleToken({
       code,
       client_id: googleClientId,
@@ -790,17 +760,8 @@ async function handleGoogleAuthCallback(req, res, url) {
     }
 
     const identity = typeof tokenResponse.id_token === 'string' ? decodeJwtPayload(tokenResponse.id_token) : null
-    const providerBackedSession = buildProviderBackedShellSession('google', {
-      uid: identity?.sub || previousTokens?.uid || null,
-      refreshToken,
-      email: identity?.email || previousTokens?.email || null,
-      displayName: identity?.name || previousTokens?.displayName || null,
-      picture: identity?.picture || previousTokens?.picture || null,
-      connectedAt: Date.now(),
-    })
-
-    if (storedState.shellUid && providerBackedSession?.uid && storedState.shellUid !== providerBackedSession.uid) {
-      throw new Error('Google account does not match the current platform session')
+    if (!storedState.shellUid) {
+      throw new Error('ChatBridge account session is required before connecting Google')
     }
 
     const grantedScope = tokenResponse.scope || previousTokens?.scope || GOOGLE_SCOPES.join(' ')
@@ -808,27 +769,16 @@ async function handleGoogleAuthCallback(req, res, url) {
       throw new Error('Google did not grant Calendar event access')
     }
 
-    setEncryptedCookie(
-      res,
-      req,
-      GOOGLE_TOKEN_COOKIE,
-      {
-        uid: providerBackedSession?.uid || null,
-        refreshToken,
-        scope: grantedScope,
-        email: identity?.email || null,
-        displayName: identity?.name || null,
-        picture: identity?.picture || null,
-        connectedAt: Date.now(),
-      },
-      60 * 60 * 24 * 30,
-      {
-        sameSite: 'None',
-      }
-    )
-    if (providerBackedSession) {
-      setEncryptedCookie(res, req, SHELL_SESSION_COOKIE, providerBackedSession, 60 * 60 * 24 * 7)
-    }
+    await upsertProviderConnection(storedState.shellUid, 'google', {
+      googleSubject: identity?.sub || previousTokens?.googleSubject || null,
+      refreshToken,
+      scope: grantedScope,
+      email: identity?.email || previousTokens?.email || null,
+      displayName: identity?.name || previousTokens?.displayName || null,
+      picture: identity?.picture || previousTokens?.picture || null,
+      connectedAt: Date.now(),
+    })
+    clearCookie(res, req, GOOGLE_TOKEN_COOKIE)
     clearCookie(res, req, GOOGLE_STATE_COOKIE)
 
     const targetOrigin = storedState.appOrigin
@@ -882,16 +832,25 @@ async function handleGoogleStatus(req, res) {
     return
   }
 
-  const shellSession = requireShellSession(req, res)
+  const shellSession = ensureShellSession(req, res)
   if (!shellSession) {
-    return
+    return sendJson(res, 200, {
+      configured: isGooglePlatformConfigured(),
+      connected: false,
+      needsReconnect: false,
+      accountRequired: true,
+      email: null,
+      displayName: null,
+      picture: null,
+    })
   }
-  const tokens = getGoogleTokensForShellSession(req, shellSession)
+  const tokens = await getGoogleTokensForShellSession(shellSession)
   const needsReconnect = Boolean(tokens?.refreshToken) && !hasRequiredGoogleCalendarScope(tokens?.scope)
   return sendJson(res, 200, {
     configured: isGooglePlatformConfigured(),
     connected: Boolean(tokens?.refreshToken) && !needsReconnect,
     needsReconnect,
+    accountRequired: false,
     email: tokens?.email || null,
     displayName: tokens?.displayName || null,
     picture: tokens?.picture || null,
@@ -967,7 +926,7 @@ async function handleAppScopedGoogleStatus(req, res) {
     return
   }
 
-  const tokens = getGoogleTokensForShellSession(req, context.shellSession)
+  const tokens = await getGoogleTokensForShellSession(context.shellSession)
   const needsReconnect = Boolean(tokens?.refreshToken) && !hasRequiredGoogleCalendarScope(tokens?.scope)
   logReminderDebug('google-status', {
     shellUid: shortUid(context.shellSession.uid),
@@ -981,6 +940,7 @@ async function handleAppScopedGoogleStatus(req, res) {
     configured: isGooglePlatformConfigured(),
     connected: Boolean(tokens?.refreshToken) && !needsReconnect,
     needsReconnect,
+    accountRequired: false,
     email: tokens?.email || null,
     displayName: tokens?.displayName || null,
     picture: tokens?.picture || null,
@@ -999,7 +959,7 @@ async function handleGoogleDisconnect(req, res) {
     return
   }
 
-  const tokens = getGoogleTokensForShellSession(req, shellSession)
+  const tokens = await getGoogleTokensForShellSession(shellSession)
 
   if (tokens?.refreshToken) {
     try {
@@ -1015,11 +975,9 @@ async function handleGoogleDisconnect(req, res) {
     }
   }
 
+  await deleteProviderConnection(shellSession.uid, 'google')
   clearCookie(res, req, GOOGLE_TOKEN_COOKIE)
   clearCookie(res, req, GOOGLE_STATE_COOKIE)
-  if (shellSession.provider === 'google') {
-    clearCookie(res, req, SHELL_SESSION_COOKIE)
-  }
   return sendJson(res, 200, { ok: true, connected: false })
 }
 
@@ -1038,7 +996,7 @@ async function handleCalendarCreate(req, res) {
     return
   }
 
-  const tokens = getGoogleTokensForShellSession(req, context.shellSession)
+  const tokens = await getGoogleTokensForShellSession(context.shellSession)
   logReminderDebug('calendar-create:request', {
     shellUid: shortUid(context.shellSession.uid),
     appId: context.manifest.id,
@@ -1264,7 +1222,46 @@ async function serveIndex(res) {
 
 async function readApprovedCatalog(originBase) {
   const raw = JSON.parse(await readFile(approvedCatalogPath, 'utf8'))
-  return raw
+  const environment = getCatalogEnvironment(originBase)
+  let runtimeCatalog = Array.isArray(raw) ? [...raw] : []
+
+  try {
+    const registrationRecords = await readRegistrationRecords()
+    const publishedEntries = registrationRecords
+      .filter(
+        (record) =>
+          record.status === 'published' &&
+          record.publication?.environment === environment &&
+          record.publication?.snapshotEntryPath
+      )
+      .map((record) => ({
+        id: record.manifest.id,
+        name: record.manifest.name,
+        description: record.manifest.description,
+        version: record.publication?.snapshotVersion || record.manifest.version,
+        runtime: 'remote',
+        authType: record.manifest.authType,
+        authProviders: record.manifest.authProviders || [],
+        allowedCapabilities: record.manifest.allowedCapabilities || [],
+        localUrl: record.publication.snapshotEntryPath,
+        productionUrl: record.publication.snapshotEntryPath,
+        suggestedDockHeight: record.manifest.suggestedDockHeight,
+        presentation: record.manifest.presentation,
+        tools: record.manifest.tools,
+        toolDiscoveryEnabled: true,
+      }))
+
+    runtimeCatalog = [
+      ...runtimeCatalog.filter((entry) => !publishedEntries.some((publishedEntry) => publishedEntry.id === entry.id)),
+      ...publishedEntries,
+    ]
+  } catch (error) {
+    if (!(error instanceof Error) || error.message !== registrationStorageUnavailableError().message) {
+      throw error
+    }
+  }
+
+  return runtimeCatalog
     .map((entry) => {
       const sourceEntryUrl = entry.productionUrl || entry.localUrl
       if (!sourceEntryUrl) {
@@ -1315,6 +1312,16 @@ async function getRegistrationDb() {
           id INTEGER PRIMARY KEY CHECK (id = 1),
           payload TEXT NOT NULL,
           updated_at TEXT NOT NULL
+        )
+      `)
+
+      await client.execute(`
+        CREATE TABLE IF NOT EXISTS chatbridge_provider_connections (
+          account_uid TEXT NOT NULL,
+          provider TEXT NOT NULL,
+          payload TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          PRIMARY KEY (account_uid, provider)
         )
       `)
 
@@ -1382,6 +1389,117 @@ async function writeRegistrationRecords(records) {
   await writeFile(registrationStorePath, `${JSON.stringify(records, null, 2)}\n`, 'utf8')
 }
 
+function decodeStoredProviderPayload(value) {
+  if (!value || typeof value !== 'string') {
+    return null
+  }
+
+  try {
+    return decryptJson(value)
+  } catch {
+    try {
+      return JSON.parse(value)
+    } catch {
+      return null
+    }
+  }
+}
+
+async function readProviderConnectionRecords() {
+  const db = await getRegistrationDb()
+  if (db) {
+    const result = await db.execute(
+      'SELECT account_uid, provider, payload, updated_at FROM chatbridge_provider_connections'
+    )
+
+    return (result.rows || [])
+      .map((row) => {
+        const accountUid = typeof row.account_uid === 'string' ? row.account_uid : ''
+        const provider = typeof row.provider === 'string' ? row.provider : ''
+        const updatedAt = typeof row.updated_at === 'string' ? row.updated_at : new Date().toISOString()
+        const payload = decodeStoredProviderPayload(typeof row.payload === 'string' ? row.payload : '')
+        if (!accountUid || !provider || !payload) {
+          return null
+        }
+        return { accountUid, provider, payload, updatedAt }
+      })
+      .filter(Boolean)
+  }
+
+  if (!allowLocalRegistrationFallback) {
+    throw registrationStorageUnavailableError()
+  }
+
+  try {
+    const raw = await readFile(providerConnectionStorePath, 'utf8')
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed : []
+  } catch (error) {
+    if (error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT') {
+      return []
+    }
+    throw error
+  }
+}
+
+async function writeProviderConnectionRecords(records) {
+  const db = await getRegistrationDb()
+  if (db) {
+    await db.execute('DELETE FROM chatbridge_provider_connections')
+
+    for (const record of records) {
+      await db.execute({
+        sql: `
+          INSERT INTO chatbridge_provider_connections (account_uid, provider, payload, updated_at)
+          VALUES (?, ?, ?, ?)
+        `,
+        args: [record.accountUid, record.provider, encryptJson(record.payload), record.updatedAt || new Date().toISOString()],
+      })
+    }
+    return
+  }
+
+  if (!allowLocalRegistrationFallback) {
+    throw registrationStorageUnavailableError()
+  }
+
+  await mkdir(registrationStorageDir, { recursive: true })
+  await writeFile(providerConnectionStorePath, `${JSON.stringify(records, null, 2)}\n`, 'utf8')
+}
+
+async function readProviderConnection(accountUid, provider) {
+  if (!accountUid || !provider) {
+    return null
+  }
+
+  const records = await readProviderConnectionRecords()
+  return records.find((record) => record.accountUid === accountUid && record.provider === provider)?.payload || null
+}
+
+async function upsertProviderConnection(accountUid, provider, payload) {
+  const records = await readProviderConnectionRecords()
+  const now = new Date().toISOString()
+  const nextRecords = [
+    { accountUid, provider, payload, updatedAt: now },
+    ...records.filter((record) => !(record.accountUid === accountUid && record.provider === provider)),
+  ]
+  await writeProviderConnectionRecords(nextRecords)
+}
+
+async function deleteProviderConnection(accountUid, provider) {
+  const records = await readProviderConnectionRecords()
+  const nextRecords = records.filter((record) => !(record.accountUid === accountUid && record.provider === provider))
+  await writeProviderConnectionRecords(nextRecords)
+}
+
+async function getGoogleTokensForShellSession(shellSession) {
+  if (!shellSession?.uid) {
+    return null
+  }
+
+  return readProviderConnection(shellSession.uid, 'google')
+}
+
 function sanitizeRegistrationRecord(record) {
   return {
     id: record.id,
@@ -1391,6 +1509,8 @@ function sanitizeRegistrationRecord(record) {
     manifestUrl: record.manifestUrl,
     requestedEnvironment: record.requestedEnvironment,
     manifest: record.manifest,
+    review: record.review,
+    publication: record.publication,
   }
 }
 
@@ -1408,6 +1528,68 @@ function requireRegistrationAdmin(req, res) {
   }
 
   return true
+}
+
+function getCatalogEnvironment(originBase) {
+  try {
+    const url = new URL(originBase)
+    if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') {
+      return 'staging'
+    }
+  } catch {
+    return 'production'
+  }
+
+  return 'production'
+}
+
+function resolveReviewedSnapshotAssetPath(snapshotPath) {
+  if (typeof snapshotPath !== 'string' || !snapshotPath.startsWith('/reviewed-apps/')) {
+    throw new Error('snapshotEntryPath must point to a reviewed app under /reviewed-apps/.')
+  }
+
+  const resolved = path.resolve(publicDir, stripLeadingSlash(snapshotPath))
+  const reviewedAppsRoot = path.join(publicDir, 'reviewed-apps')
+  if (!resolved.startsWith(reviewedAppsRoot)) {
+    throw new Error('snapshotEntryPath must stay inside /reviewed-apps/.')
+  }
+
+  if (!existsSync(resolved) || !statSync(resolved).isFile()) {
+    throw new Error('snapshotEntryPath does not exist in the reviewed app bundle.')
+  }
+
+  return resolved
+}
+
+async function readReviewedSnapshotManifest(snapshotEntryPath) {
+  const manifestPath = new URL('./manifest.json', `http://chatbridge.local${snapshotEntryPath}`).pathname
+  const resolvedPath = resolveReviewedSnapshotAssetPath(manifestPath)
+  const payload = JSON.parse(await readFile(resolvedPath, 'utf8'))
+  return {
+    manifestPath,
+    payload,
+  }
+}
+
+function assertReviewedSnapshotMatchesRegistration(record, snapshotManifest) {
+  const manifest = record.manifest
+  const sameTools =
+    JSON.stringify((snapshotManifest.tools || []).map((tool, index) => normalizeToolSchema(tool, index)).sort((a, b) => a.name.localeCompare(b.name))) ===
+    JSON.stringify((manifest.tools || []).map((tool, index) => normalizeToolSchema(tool, index)).sort((a, b) => a.name.localeCompare(b.name)))
+
+  if (
+    snapshotManifest.id !== manifest.id ||
+    snapshotManifest.name !== manifest.name ||
+    snapshotManifest.version !== manifest.version ||
+    snapshotManifest.authType !== manifest.authType ||
+    snapshotManifest.runtime !== 'remote' ||
+    JSON.stringify([...(snapshotManifest.authProviders || [])].sort()) !== JSON.stringify([...(manifest.authProviders || [])].sort()) ||
+    JSON.stringify([...(snapshotManifest.allowedCapabilities || [])].sort()) !==
+      JSON.stringify([...(manifest.allowedCapabilities || [])].sort()) ||
+    !sameTools
+  ) {
+    throw new Error('Reviewed snapshot manifest no longer matches the approved registration manifest.')
+  }
 }
 
 function buildAppSessionToken(shellSession, manifest, appSessionId) {
@@ -1809,6 +1991,127 @@ async function handleRegistrationItem(req, res, url) {
   return sendJson(res, 200, { request })
 }
 
+async function handleRegistrationReviewAction(req, res, url) {
+  if (req.method !== 'POST') {
+    res.writeHead(405, { Allow: 'POST' })
+    res.end()
+    return
+  }
+
+  if (!requireRegistrationAdmin(req, res)) {
+    return
+  }
+
+  const requestId = url.pathname.split('/').filter(Boolean).at(-2)
+  let payload
+  try {
+    const requestBody = await readRequestBody(req)
+    payload = requestBody.length ? JSON.parse(requestBody.toString('utf8')) : {}
+  } catch {
+    return sendJson(res, 400, { error: 'Invalid JSON body' })
+  }
+
+  const decision = payload?.decision === 'reject' ? 'rejected' : payload?.decision === 'approve' ? 'approved' : null
+  if (!decision) {
+    return sendJson(res, 400, { error: 'decision must be approve or reject.' })
+  }
+
+  const requests = await readRegistrationRecords()
+  const index = requests.findIndex((entry) => entry.id === requestId)
+  if (index === -1) {
+    return sendJson(res, 404, { error: 'Registration request not found' })
+  }
+
+  const now = new Date().toISOString()
+  const current = requests[index]
+  const nextRecord = {
+    ...current,
+    status: decision,
+    updatedAt: now,
+    review: {
+      decision,
+      reviewedAt: now,
+      reviewerId: typeof payload?.reviewerId === 'string' ? payload.reviewerId.trim() || undefined : undefined,
+      reviewerName: typeof payload?.reviewerName === 'string' ? payload.reviewerName.trim() || undefined : undefined,
+      notes: typeof payload?.reviewNotes === 'string' ? payload.reviewNotes.trim() || undefined : undefined,
+    },
+    publication: decision === 'rejected' ? undefined : current.publication,
+  }
+
+  requests[index] = nextRecord
+  await writeRegistrationRecords(requests)
+  return sendJson(res, 200, { ok: true, request: nextRecord })
+}
+
+async function handleRegistrationPublishAction(req, res, url) {
+  if (req.method !== 'POST') {
+    res.writeHead(405, { Allow: 'POST' })
+    res.end()
+    return
+  }
+
+  if (!requireRegistrationAdmin(req, res)) {
+    return
+  }
+
+  const requestId = url.pathname.split('/').filter(Boolean).at(-2)
+  let payload
+  try {
+    const requestBody = await readRequestBody(req)
+    payload = requestBody.length ? JSON.parse(requestBody.toString('utf8')) : {}
+  } catch {
+    return sendJson(res, 400, { error: 'Invalid JSON body' })
+  }
+
+  const environment = payload?.environment === 'production' ? 'production' : payload?.environment === 'staging' ? 'staging' : null
+  const snapshotEntryPath = typeof payload?.snapshotEntryPath === 'string' ? payload.snapshotEntryPath.trim() : ''
+  if (!environment || !snapshotEntryPath) {
+    return sendJson(res, 400, { error: 'environment and snapshotEntryPath are required.' })
+  }
+
+  const requests = await readRegistrationRecords()
+  const index = requests.findIndex((entry) => entry.id === requestId)
+  if (index === -1) {
+    return sendJson(res, 404, { error: 'Registration request not found' })
+  }
+
+  const current = requests[index]
+  if (current.status !== 'approved' && current.status !== 'published') {
+    return sendJson(res, 409, { error: 'Only approved apps can be published.' })
+  }
+
+  try {
+    resolveReviewedSnapshotAssetPath(snapshotEntryPath)
+    const { manifestPath, payload: snapshotManifest } = await readReviewedSnapshotManifest(snapshotEntryPath)
+    assertReviewedSnapshotMatchesRegistration(current, snapshotManifest)
+
+    const now = new Date().toISOString()
+    const nextRecord = {
+      ...current,
+      status: 'published',
+      updatedAt: now,
+      publication: {
+        environment,
+        publishedAt: now,
+        reviewerId: typeof payload?.reviewerId === 'string' ? payload.reviewerId.trim() || undefined : undefined,
+        reviewerName: typeof payload?.reviewerName === 'string' ? payload.reviewerName.trim() || undefined : undefined,
+        notes: typeof payload?.publishNotes === 'string' ? payload.publishNotes.trim() || undefined : undefined,
+        snapshotEntryPath,
+        snapshotManifestPath: manifestPath,
+        snapshotVersion: current.manifest.version,
+      },
+    }
+
+    requests[index] = nextRecord
+    await writeRegistrationRecords(requests)
+    return sendJson(res, 200, { ok: true, request: nextRecord })
+  } catch (error) {
+    return sendJson(res, 400, {
+      error: error instanceof Error ? error.message : 'Failed to publish registration.',
+    })
+  }
+}
+
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`)
@@ -1842,6 +2145,14 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (url.pathname.startsWith('/api/chatbridge/registrations/')) {
+      if (url.pathname.endsWith('/review')) {
+        return await handleRegistrationReviewAction(req, res, url)
+      }
+
+      if (url.pathname.endsWith('/publish')) {
+        return await handleRegistrationPublishAction(req, res, url)
+      }
+
       return await handleRegistrationItem(req, res, url)
     }
 

@@ -21,6 +21,7 @@ type SavedLoginProvider = {
   message?: string | null
   actionStartPath?: string | null
   actionDisconnectPath?: string | null
+  requiresAccount?: boolean
 }
 
 type SavedLoginsResponse = {
@@ -93,6 +94,11 @@ export default function SavedLoginsView() {
     if (authState === 'connected') {
       addToast('Google saved in platform logins.')
       void refreshProviders()
+      return
+    }
+
+    if (authState === 'accountRequired') {
+      addToast('Sign in to ChatBridge first, then reconnect Google in Saved Logins.')
       return
     }
 
@@ -270,9 +276,9 @@ export default function SavedLoginsView() {
                       leftSection={<ScalableIcon icon={provider.status === 'connecting' ? IconSparkles : IconLink} size={16} />}
                       loading={provider.status === 'connecting'}
                       onClick={() => connectProvider(provider)}
-                      disabled={!provider.configured}
+                      disabled={!provider.configured || provider.requiresAccount}
                     >
-                      Sign in
+                      {provider.requiresAccount ? 'Sign in to ChatBridge first' : 'Connect provider'}
                     </Button>
                   )}
                 </Group>

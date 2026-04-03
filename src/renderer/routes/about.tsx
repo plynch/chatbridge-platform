@@ -1,13 +1,15 @@
 import { Badge, Box, Group, Paper, SimpleGrid, Stack, Text, Title } from '@mantine/core'
 import { createFileRoute } from '@tanstack/react-router'
 import Page from '@/components/layout/Page'
-import { approvedAppCatalog } from '@/features/chatbridge/approvedCatalog'
+import { useApprovedAppCatalog } from '@/features/chatbridge/approvedCatalog'
 
 export const Route = createFileRoute('/about')({
   component: RouteComponent,
 })
 
 function RouteComponent() {
+  const approvedAppCatalog = useApprovedAppCatalog()
+
   return (
     <Page title="About">
       <Stack maw={920} mx="auto" p="md" gap="xl">

@@ -28,10 +28,12 @@ ChatBridge currently demonstrates:
 This repo is the **host platform**. It is responsible for:
 
 - approved app registration and catalog loading
+- reviewer approval and reviewed snapshot publication
 - rendering the active app inside the workspace
 - routing chatbot tool invocations into apps
 - receiving app state updates and completion messages
 - enforcing auth-provider and capability policy
+- maintaining explicit ChatBridge account state
 - storing saved provider logins
 - serving reviewed production app snapshots
 
@@ -55,6 +57,13 @@ The platform uses that contract to:
 - embed the app UI
 - validate provider/capability requests
 - keep the chat aware of app progress
+
+Registration is now strong in two stages:
+
+- public self-serve intake
+- admin approval, rejection, and reviewed-snapshot publication
+
+Publication still stays approval-based for K-12 safety.
 
 ## Security Model
 

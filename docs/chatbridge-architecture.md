@@ -7,9 +7,11 @@ The platform owns:
 - chat history
 - tool routing
 - approved app catalog
+- registration intake and review workflow
 - iframe embedding
 - app session lifecycle
 - completion signaling
+- ChatBridge account state
 - saved provider logins
 - internal signed platform session cookies
 - provider-backed capabilities like Google Calendar reminders
@@ -40,7 +42,7 @@ Registration is now split into two stages:
 - self-serve intake through the registration API
 - human approval before the app reaches the approved catalog
 
-Reviewer reads are admin-gated. Public registration is intake-only.
+Reviewer actions are admin-gated. Public registration is intake-only, but reviewers can now approve, reject, and publish a reviewed snapshot through the platform workflow.
 
 Development uses separate app repos and local or staging app servers. Production serves approved reviewed snapshots from the platform under `public/reviewed-apps/...`.
 
@@ -69,10 +71,18 @@ Session state is shared by `appSessionId`:
 
 ## Auth model
 
-Platform session:
+Platform account:
 
-- the platform maintains an internal signed shell session cookie
-- provider-backed flows can establish or refresh that session without exposing a separate user-facing "ChatBridge account" concept
+- the platform maintains a real ChatBridge account/session
+- Google is the first platform sign-in provider, but the account model is provider-agnostic
+- the UI now exposes explicit account sign-in/sign-out state in the shell and in Settings
+- the signed shell session cookie is transport for that account session, not the full identity story by itself
+
+Saved Logins:
+
+- saved provider logins stay separate from the ChatBridge account
+- they are linked to the signed-in ChatBridge account in durable storage
+- approved apps can ask the platform to use those logins for privileged actions like Google Calendar reminders
 
 Authenticated app capabilities:
 
@@ -82,6 +92,7 @@ Authenticated app capabilities:
 - provider-backed actions require a valid platform session
 - provider-backed app routes also require a short-lived signed app-session token
 - each app manifest declares which providers and capabilities it is allowed to use
+- app workspace failures are normalized into explicit states like `verifying`, `loading`, `auth-required`, `timeout`, `blocked`, and `error`
 
 This keeps privileged access in the platform boundary instead of spreading it across plugins.
 

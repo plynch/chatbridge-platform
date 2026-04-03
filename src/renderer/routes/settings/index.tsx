@@ -1,6 +1,8 @@
+import { Stack } from '@mantine/core'
 import { createFileRoute } from '@tanstack/react-router'
 import { zodValidator } from '@tanstack/zod-adapter'
 import { z } from 'zod'
+import AccountView from './-components/AccountView'
 import SavedLoginsView from './-components/SavedLoginsView'
 
 const searchSchema = z.object({
@@ -13,5 +15,10 @@ export const Route = createFileRoute('/settings/')({
 })
 
 export function RouteComponent() {
-  return <SavedLoginsView />
+  return (
+    <Stack gap="lg">
+      <AccountView />
+      <SavedLoginsView />
+    </Stack>
+  )
 }

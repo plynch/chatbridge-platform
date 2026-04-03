@@ -6,6 +6,7 @@ import {
   IconCategory,
   IconChevronLeft,
   IconChevronRight,
+  IconClipboardCheck,
   IconCircleDottedLetterM,
   IconFileText,
   IconHome2,
@@ -81,6 +82,12 @@ const ITEMS = [
     icon: <IconFileText className="w-full h-full" />,
   },
   {
+    key: 'reviews',
+    label: 'App Reviews',
+    matches: ['/settings/reviews'],
+    icon: <IconClipboardCheck className="w-full h-full" />,
+  },
+  {
     key: 'chat',
     label: 'Chat Settings',
     matches: ['/settings/chat'],
@@ -152,7 +159,7 @@ export function SettingsRoot() {
         <Box flex={1} maw={960} mx="auto" px="md" py="sm">
           <Flex justify="space-between" align="center" gap="sm" mb="md" wrap="wrap">
             <Text c="dimmed" size="sm">
-              Use these saved logins with approved apps, then jump back into learning.
+              Manage your ChatBridge account and the saved provider logins approved apps can use on your behalf.
             </Text>
             <Flex gap="sm" wrap="wrap">
               <Button

@@ -17,6 +17,7 @@ Show that ChatBridge is not just a chatbot with three demos glued on. It is a pl
 
 - Use **Chrome** for the recording. It is the browser we most recently verified for the Google-backed reminder flow.
 - Live ChatBridge in a fresh tab
+- `Settings -> Account`
 - `Settings -> Saved Logins`
 - Google Calendar in another tab if you want to verify a reminder visually
 - `Apps`
@@ -33,6 +34,7 @@ Show:
 
 - home screen
 - top nav with `Apps`, `Saved Logins`, `About`
+- visible ChatBridge opener message
 
 ### 0:25 - 0:55 Plugin system overview
 
@@ -55,13 +57,13 @@ Call out:
 - Chess = external public app
 - Vocab Builder and Math Defender = external authenticated apps
 
-### 0:55 - 1:20 Saved Logins
+### 0:55 - 1:20 Account and Saved Logins
 
-Go to `Settings -> Saved Logins`.
+Go to `Settings`.
 
 Say:
 
-> Saved provider logins belong to the platform, not to the apps. Right now Google is connected. The important design choice is that apps never own raw provider tokens. They ask the platform for approved actions instead.
+> ChatBridge now has an explicit platform account, and Saved Logins stay separate from that. Google is the first sign-in provider for ChatBridge, and it can also be connected as a Saved Login for approved app capabilities. Apps never own raw provider tokens. They ask the platform for approved actions instead.
 
 Keep this short and return to chat or apps.
 
