@@ -370,6 +370,11 @@ export const chatbridgeAppStore = createStore(
               return state
             }
 
+            const nextLastError = message ?? session.lastError
+            if (session.status === status && session.lastError === nextLastError) {
+              return state
+            }
+
             return {
               conversations: {
                 ...state.conversations,
@@ -380,7 +385,7 @@ export const chatbridgeAppStore = createStore(
                     [appId]: {
                       ...session,
                       status,
-                      lastError: message ?? session.lastError,
+                      lastError: nextLastError,
                       updatedAt: Date.now(),
                     },
                   },

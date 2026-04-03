@@ -150,6 +150,7 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
     [conversation?.activeAppId]
   )
   const activeSession = activeManifest ? conversation?.appSessions[activeManifest.id] : undefined
+  const activeAppSessionId = activeSession?.appSessionId
   const workspaceRequested = Boolean(conversation?.dockOpen && activeManifest)
   const shouldShowCompactStarterRow = !conversation?.dockOpen && !activeSession && showStarterChips
   const shouldShowWorkbenchHeader = Boolean(activeManifest || activeSession || !showStarterChips)
@@ -580,7 +581,7 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
   }, [broadcastGoogleStatus, clearGoogleAuthWatch])
 
   useEffect(() => {
-    if (!workspaceRequested || !activeManifest || !activeSession || !activeWorkspaceKey) {
+    if (!workspaceRequested || !activeManifest || !activeAppSessionId || !activeWorkspaceKey) {
       setIsVerifyingRemoteApp(false)
       setWorkspaceRecoveryState(null)
       return
@@ -625,7 +626,7 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
     return () => {
       cancelled = true
     }
-  }, [activeManifest, activeSession, activeWorkspaceKey, updateWorkspaceState, verifiedRemoteAppKey, workspaceRequested])
+  }, [activeAppSessionId, activeManifest, activeWorkspaceKey, updateWorkspaceState, verifiedRemoteAppKey, workspaceRequested])
 
   useEffect(() => {
     if (!canRenderActiveApp || !activeManifest?.id || !activeSession?.appSessionId) {
