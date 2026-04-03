@@ -16,7 +16,7 @@ The short answer is:
 - Each app owns its own UI and live state.
 - Production serves reviewed app snapshots from the platform itself instead of mutable third-party production URLs.
 
-This is an approval-based MVP, not an open app store. That is a deliberate design choice for a K-12 product.
+This is an approval-based MVP for free learning tools, not a user-facing app store. That is a deliberate design choice for a K-12 product.
 
 ## The Three App Types
 
@@ -56,7 +56,7 @@ Instead, the trust model is:
 - approved production app builds are promoted into platform-hosted reviewed snapshots
 - snapshot manifests must still match the approved contract before the platform will embed them
 
-This means the current MVP is closer to an **approved catalog** than an open marketplace. That is the safest version of “third-party app integration” for this sprint and for a K-12 setting.
+This means the current MVP uses an **approved catalog** and internal review queue, not self-publishing distribution. That is the safest version of “third-party app integration” for this sprint and for a K-12 setting.
 
 ## Why These Problems Are Actually Hard
 
@@ -76,7 +76,7 @@ That creates several concrete failure modes:
 
 The core architectural tension is:
 
-- an open marketplace is easier for developers
+- self-publishing is easier for developers
 - but a K-12 product needs a much stronger review and publication boundary
 
 ### Communication and state root causes
@@ -137,7 +137,7 @@ Automatic publication is better for ecosystem growth, but it weakens the exact r
 - approval-based at review
 - snapshot-based at publication
 
-That is weaker than an open app store, but stronger for a child-safety-first platform.
+That is weaker than self-publishing, but stronger for a child-safety-first platform.
 
 ## Registration Model
 
@@ -580,7 +580,7 @@ The ChatBridge plugin system is best described as:
 - **sandboxed**
 - **bidirectional app integration architecture**
 
-It is not a full open marketplace yet, but it does solve the core engineering problem in a real way:
+It is not a self-publishing plugin ecosystem yet, but it does solve the core engineering problem in a real way:
 
 - apps are represented by manifests
 - tools are discovered from those manifests

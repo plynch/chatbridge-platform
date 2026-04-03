@@ -149,7 +149,7 @@ This platform repo contains the **reviewed production snapshots** that are actua
 
 ## Honest MVP Boundary
 
-For early submission, the plugin system is real, but it is still **approval-based**, not a fully open self-serve marketplace.
+For early submission, the plugin system is real, but it is still **approval-based**, not a self-publishing third-party ecosystem.
 
 That is a deliberate choice for a K-12 product:
 

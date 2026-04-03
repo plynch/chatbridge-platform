@@ -182,9 +182,9 @@ function RouteComponent() {
   return (
     <Stack gap="lg" p="md">
       <Stack gap={4}>
-        <Title order={4}>App Reviews</Title>
+        <Title order={4}>Internal Plugin Review</Title>
         <Text c="dimmed" size="sm">
-          Intake is public, but publication stays approval-based. Review a submitted manifest, record a decision, and bind publication to a reviewed platform-hosted snapshot.
+          Internal reviewer queue for candidate plugins. These tools are free for students. Review a submitted manifest, record a decision, and bind publication to a reviewed platform-hosted snapshot.
         </Text>
       </Stack>
 

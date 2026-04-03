@@ -6,7 +6,6 @@ import {
   IconCategory,
   IconChevronLeft,
   IconChevronRight,
-  IconClipboardCheck,
   IconCircleDottedLetterM,
   IconFileText,
   IconHome2,
@@ -80,12 +79,6 @@ const ITEMS = [
     label: 'Document Parser',
     matches: ['/settings/document-parser'],
     icon: <IconFileText className="w-full h-full" />,
-  },
-  {
-    key: 'reviews',
-    label: 'App Reviews',
-    matches: ['/settings/reviews'],
-    icon: <IconClipboardCheck className="w-full h-full" />,
   },
   {
     key: 'chat',

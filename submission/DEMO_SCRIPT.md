@@ -176,7 +176,7 @@ If time is tight, do:
 
 Say:
 
-> This is an approval-based plugin system, not an open self-serve app marketplace yet. That was a deliberate safety choice for an early K-12 platform MVP.
+> This is an approval-based plugin system for free learning tools, not a self-publishing app ecosystem yet. That was a deliberate safety choice for an early K-12 platform MVP.
 
 ## Must-Hit Requirements
 
