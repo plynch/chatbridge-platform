@@ -1,11 +1,12 @@
 import { Alert, Badge, Box, Button, Code, Group, Paper, Select, SimpleGrid, Stack, Text, TextInput, Textarea, Title } from '@mantine/core'
 import type { ChatbridgeRegistrationRecord } from '@shared/chatbridge/contract'
 import { IconAlertCircle } from '@tabler/icons-react'
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, Navigate } from '@tanstack/react-router'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
 import { refreshApprovedCatalog } from '@/features/chatbridge/approvedCatalog'
 import { useShellAuthStore } from '@/stores/shellAuthStore'
+import { featureFlags } from '@/utils/feature-flags'
 
 const ADMIN_TOKEN_STORAGE_KEY = 'chatbridge_admin_token'
 
@@ -27,6 +28,10 @@ function statusColor(status: ChatbridgeRegistrationRecord['status']) {
 }
 
 function RouteComponent() {
+  if (!featureFlags.internalPluginReview) {
+    return <Navigate to="/settings" />
+  }
+
   const accountUser = useShellAuthStore((state) => state.user)
   const [adminToken, setAdminToken] = useState('')
   const [requests, setRequests] = useState<ChatbridgeRegistrationRecord[]>([])

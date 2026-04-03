@@ -19,6 +19,7 @@ export const USE_LOCAL_CHATBOX = process.env.USE_LOCAL_CHATBOX || ''
 export const USE_BETA_CHATBOX = process.env.USE_BETA_CHATBOX || ''
 
 export const NODE_ENV = process.env.NODE_ENV || 'development'
+export const CHATBRIDGE_ENABLE_INTERNAL_PLUGIN_REVIEW = process.env.CHATBRIDGE_ENABLE_INTERNAL_PLUGIN_REVIEW || ''
 
 export const FIREBASE_API_KEY = process.env.FIREBASE_API_KEY || ''
 export const FIREBASE_AUTH_DOMAIN = process.env.FIREBASE_AUTH_DOMAIN || ''
