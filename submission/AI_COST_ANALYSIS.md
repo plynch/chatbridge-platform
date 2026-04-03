@@ -39,6 +39,8 @@ I used conservative early-MVP assumptions rather than best-case demo numbers:
 - Average assistant turn: `2,000` input tokens + `300` output tokens
 - Typical session: `10` assistant turns
 - Session/thread naming: `1` extra call per session at about `600` input + `30` output tokens
+- Average sessions per user per month for projections: `8`
+- Average app tool invocations per session: `1-2`, but the current apps are mostly deterministic and client-side, so tool routing does not materially change the token budget
 - No separate AI billing for Chess gameplay, Vocab Builder flashcards, or Math Defender gameplay
 - Optional long-thread compaction and image generation are excluded from the base estimate because they are not required for the early submission path
 
@@ -78,6 +80,23 @@ Even a heavier session with longer replies is still likely to stay around `1 cen
 | Demo + QA | 25 | ~$3.75 | ~$7.50 |
 | Light pilot | 200 | ~$30 | ~$60 |
 | Larger pilot | 1,000 | ~$150 | ~$300 |
+
+## Required User-Scale Projection Table
+
+Using the assumptions above:
+
+- `8` sessions per user per month
+- expected cost of `~$0.005 / session`
+- safer buffered planning budget of `~$0.01 / session`
+
+| Users | Sessions / month | Expected monthly AI cost | Buffered monthly budget |
+| ---: | ---: | ---: | ---: |
+| 100 | 800 | ~$4 | ~$8 |
+| 1,000 | 8,000 | ~$40 | ~$80 |
+| 10,000 | 80,000 | ~$400 | ~$800 |
+| 100,000 | 800,000 | ~$4,000 | ~$8,000 |
+
+These numbers are intentionally simple and conservative. They assume the current product shape, where most of the embedded app time is spent inside deterministic client-side UIs rather than on separate model calls.
 
 ## Watchouts
 
