@@ -15,6 +15,7 @@ Show that ChatBridge is not just a chatbot with three demos glued on. It is a pl
 
 ## What To Open Before Recording
 
+- Use **Chrome** for the recording. It is the browser we most recently verified for the Google-backed reminder flow.
 - Live ChatBridge in a fresh tab
 - `Settings -> Saved Logins`
 - Google Calendar in another tab if you want to verify a reminder visually
@@ -31,7 +32,7 @@ Say:
 Show:
 
 - home screen
-- left nav with `Apps`, `Settings`, `About`
+- top nav with `Apps`, `Saved Logins`, `About`
 
 ### 0:25 - 0:55 Plugin system overview
 
@@ -70,12 +71,12 @@ Open Calculator from `Apps`.
 
 Say:
 
-> The calculator is the required internal no-auth app. It ships with the platform, but still uses the same app session model and can send a result back into chat.
+> The calculator is the required internal no-auth app. It ships with the platform, but still uses the same app session model and can close cleanly back into the conversation.
 
 Do:
 
 - calculate `12 x 12`
-- send result to chat
+- close the calculator
 
 ### 1:45 - 2:30 External public app
 
