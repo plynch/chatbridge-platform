@@ -278,7 +278,13 @@ export default function SavedLoginsView() {
                       onClick={() => connectProvider(provider)}
                       disabled={!provider.configured || provider.requiresAccount}
                     >
-                      {provider.requiresAccount ? 'Sign in to ChatBridge first' : 'Connect provider'}
+                      {provider.requiresAccount
+                        ? provider.id === 'google'
+                          ? 'Sign in with Google above'
+                          : 'Sign in to ChatBridge first'
+                        : provider.id === 'google'
+                          ? 'Refresh Google access'
+                          : 'Connect provider'}
                     </Button>
                   )}
                 </Group>
@@ -297,7 +303,11 @@ export default function SavedLoginsView() {
                     </>
                   ) : (
                     <Text size="sm" c="dimmed">
-                      {provider.availability === 'planned' ? 'Reserved for future school integrations.' : 'No account saved yet.'}
+                      {provider.availability === 'planned'
+                        ? 'Reserved for future school integrations.'
+                        : provider.id === 'google'
+                          ? 'Google access is managed by your ChatBridge Google sign-in.'
+                          : 'No account saved yet.'}
                     </Text>
                   )}
 

@@ -526,11 +526,18 @@ async function handleShellSession(req, res) {
 async function handleShellSessionStatus(req, res) {
   const session = ensureShellSession(req, res)
   if (!session) {
-    return sendJson(res, 200, { signedIn: false })
+    return sendJson(res, 200, {
+      configured: isGooglePlatformConfigured(),
+      signedIn: false,
+      provider: null,
+      user: null,
+    })
   }
 
   return sendJson(res, 200, {
+    configured: isGooglePlatformConfigured(),
     signedIn: true,
+    provider: session.provider || null,
     user: {
       uid: session.uid,
       email: session.email || null,
@@ -538,6 +545,36 @@ async function handleShellSessionStatus(req, res) {
       photoURL: session.photoURL || null,
     },
   })
+}
+
+function buildGoogleShellUser(identity) {
+  if (!identity?.sub) {
+    throw new Error('Google sign-in did not return a stable user identity.')
+  }
+
+  return {
+    uid: `google:${identity.sub}`,
+    provider: 'google',
+    email: identity.email || null,
+    displayName: identity.name || identity.email || 'ChatBridge student',
+    photoURL: identity.picture || null,
+  }
+}
+
+async function handleShellSessionStart(req, res, url) {
+  if (req.method !== 'GET') {
+    res.writeHead(405, { Allow: 'GET' })
+    res.end()
+    return
+  }
+
+  const returnTo = sanitizeReturnToPath(url.searchParams.get('returnTo')) || '/settings'
+  const redirectUrl = new URL('/api/google/start', getRequestOrigin(req))
+  redirectUrl.searchParams.set('platformSignIn', '1')
+  redirectUrl.searchParams.set('appOrigin', getRequestOrigin(req))
+  redirectUrl.searchParams.set('returnTo', returnTo)
+  res.writeHead(302, { Location: redirectUrl.toString() })
+  res.end()
 }
 
 function handlePublicConfig(_req, res) {
@@ -590,12 +627,12 @@ async function getSavedLoginProviders(req) {
         : null,
       message: googleConfigured
         ? googleConnected
-          ? 'Saved on this ChatBridge account for approved Google-backed tools.'
+          ? 'Connected through your ChatBridge Google sign-in for approved Google-backed tools.'
           : accountRequired
-            ? 'Sign in to ChatBridge first, then connect Google for approved reminder tools.'
+            ? 'Sign in with Google in the Account section above. That also connects Google for approved reminder tools.'
           : googleHasRefreshToken
             ? 'Reconnect Google to grant Calendar access for approved reminder tools.'
-          : 'Connect Google on this ChatBridge account, then approved apps can ask the platform to use it.'
+          : 'Refresh Google access on this ChatBridge account, then approved apps can ask the platform to use it.'
         : 'Google is not configured on this deployment yet.',
       actionStartPath: `/api/google/start?appOrigin=${encodeURIComponent(getRequestOrigin(req))}`,
       actionDisconnectPath: '/api/google/connection',
@@ -665,8 +702,9 @@ function sanitizeReturnToPath(value) {
 async function handleGoogleAuthStart(req, res, url) {
   const appOrigin = url.searchParams.get('appOrigin') || ''
   const returnTo = sanitizeReturnToPath(url.searchParams.get('returnTo'))
+  const platformSignIn = url.searchParams.get('platformSignIn') === '1'
   const shellSession = ensureShellSession(req, res)
-  if (!shellSession) {
+  if (!shellSession && !platformSignIn) {
     if (returnTo) {
       res.writeHead(302, { Location: `${returnTo}${returnTo.includes('?') ? '&' : '?'}googleAuth=accountRequired` })
       res.end()
@@ -710,6 +748,7 @@ async function handleGoogleAuthStart(req, res, url) {
       appOrigin,
       returnTo,
       shellUid: shellSession?.uid || null,
+      platformSignIn,
       createdAt: Date.now(),
     },
     60 * 10
@@ -737,11 +776,11 @@ async function handleGoogleAuthCallback(req, res, url) {
   }
 
   try {
-    const shellSession =
+    const existingShellSession =
       storedState.shellUid && typeof storedState.shellUid === 'string'
         ? { uid: storedState.shellUid }
         : null
-    const previousTokens = shellSession ? await getGoogleTokensForShellSession(shellSession) : null
+    const previousTokens = existingShellSession ? await getGoogleTokensForShellSession(existingShellSession) : null
     const tokenResponse = await fetchGoogleToken({
       code,
       client_id: googleClientId,
@@ -760,7 +799,14 @@ async function handleGoogleAuthCallback(req, res, url) {
     }
 
     const identity = typeof tokenResponse.id_token === 'string' ? decodeJwtPayload(tokenResponse.id_token) : null
-    if (!storedState.shellUid) {
+    const platformSignIn = Boolean(storedState.platformSignIn)
+    if (!storedState.shellUid && !platformSignIn) {
+      throw new Error('ChatBridge account session is required before connecting Google')
+    }
+
+    const shellUser = storedState.shellUid ? null : buildGoogleShellUser(identity)
+    const shellUid = storedState.shellUid || shellUser?.uid
+    if (!shellUid) {
       throw new Error('ChatBridge account session is required before connecting Google')
     }
 
@@ -769,7 +815,7 @@ async function handleGoogleAuthCallback(req, res, url) {
       throw new Error('Google did not grant Calendar event access')
     }
 
-    await upsertProviderConnection(storedState.shellUid, 'google', {
+    await upsertProviderConnection(shellUid, 'google', {
       googleSubject: identity?.sub || previousTokens?.googleSubject || null,
       refreshToken,
       scope: grantedScope,
@@ -778,12 +824,26 @@ async function handleGoogleAuthCallback(req, res, url) {
       picture: identity?.picture || previousTokens?.picture || null,
       connectedAt: Date.now(),
     })
+    if (shellUser) {
+      setEncryptedCookie(
+        res,
+        req,
+        SHELL_SESSION_COOKIE,
+        {
+          ...shellUser,
+          connectedAt: Date.now(),
+        },
+        60 * 60 * 24 * 7
+      )
+    }
     clearCookie(res, req, GOOGLE_TOKEN_COOKIE)
     clearCookie(res, req, GOOGLE_STATE_COOKIE)
 
     const targetOrigin = storedState.appOrigin
     const returnTo = sanitizeReturnToPath(storedState.returnTo)
-    const redirectTarget = returnTo ? `${returnTo}${returnTo.includes('?') ? '&' : '?'}googleAuth=connected` : null
+    const redirectTarget = returnTo
+      ? `${returnTo}${returnTo.includes('?') ? '&' : '?'}googleAuth=connected${platformSignIn ? '&chatbridgeAccount=connected' : ''}`
+      : null
     const html = `<!doctype html>
 <html>
   <body>
@@ -805,7 +865,9 @@ async function handleGoogleAuthCallback(req, res, url) {
     clearCookie(res, req, GOOGLE_STATE_COOKIE)
     const targetOrigin = storedState.appOrigin
     const returnTo = sanitizeReturnToPath(storedState.returnTo)
-    const redirectTarget = returnTo ? `${returnTo}${returnTo.includes('?') ? '&' : '?'}googleAuth=error` : null
+    const redirectTarget = returnTo
+      ? `${returnTo}${returnTo.includes('?') ? '&' : '?'}googleAuth=error${storedState.platformSignIn ? '&chatbridgeAccount=error' : ''}`
+      : null
     const html = `<!doctype html>
 <html>
   <body>
@@ -2126,6 +2188,10 @@ const server = http.createServer(async (req, res) => {
 
     if (url.pathname === '/api/auth/session') {
       return await handleShellSession(req, res)
+    }
+
+    if (url.pathname === '/api/auth/session/start') {
+      return await handleShellSessionStart(req, res, url)
     }
 
     if (url.pathname === '/api/auth/session/status') {

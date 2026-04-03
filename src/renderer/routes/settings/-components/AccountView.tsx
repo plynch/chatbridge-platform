@@ -24,6 +24,7 @@ export default function AccountView() {
   const initialized = useShellAuthStore((state) => state.initialized)
   const status = useShellAuthStore((state) => state.status)
   const user = useShellAuthStore((state) => state.user)
+  const provider = useShellAuthStore((state) => state.provider)
   const error = useShellAuthStore((state) => state.error)
   const signInWithGoogle = useShellAuthStore((state) => state.signInWithGoogle)
   const signOutFromShell = useShellAuthStore((state) => state.signOutFromShell)
@@ -41,7 +42,7 @@ export default function AccountView() {
         <Stack gap={4}>
           <Title order={4}>Account</Title>
           <Text c="dimmed" size="sm">
-            Your ChatBridge account keeps your platform session separate from app logins. Google is the first sign-in provider, with room for more school account types later.
+            Sign in to ChatBridge with Google. Right now, that same Google sign-in also powers approved Google-backed tools like Calendar reminders.
           </Text>
         </Stack>
 
@@ -71,6 +72,11 @@ export default function AccountView() {
                   <Text size="sm" fw={600}>
                     {displayName}
                   </Text>
+                  {provider && (
+                    <Text size="sm" c="dimmed">
+                      Signed in with {provider === 'google' ? 'Google' : provider}
+                    </Text>
+                  )}
                   {user?.email && (
                     <Text size="sm" c="dimmed">
                       {user.email}
@@ -79,7 +85,7 @@ export default function AccountView() {
                 </>
               ) : (
                 <Text size="sm" c="dimmed">
-                  Sign in to ChatBridge first. Saved Logins for apps like Google Calendar live below and stay separate from your account.
+                  Sign in with Google once. That signs you into ChatBridge and connects Google for approved reminder tools.
                 </Text>
               )}
               {error && (
@@ -107,13 +113,13 @@ export default function AccountView() {
               onClick={() => void signInWithGoogle()}
               disabled={!enabled && initialized}
             >
-              Sign in to ChatBridge
+              Sign in with Google
             </Button>
           )}
         </Group>
 
         <Text size="sm" c="dimmed">
-          Platform account state controls who you are in ChatBridge. Saved Logins below control which providers approved apps may ask ChatBridge to use on your behalf.
+          Your ChatBridge account controls who you are in the platform. For now, Google is the default sign-in and reminder provider. Future providers can still show up below without changing the platform model.
         </Text>
       </Stack>
     </Paper>
