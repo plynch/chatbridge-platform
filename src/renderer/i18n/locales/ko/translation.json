@@ -41,7 +41,6 @@
   "Add Reference Image": "참조 이미지 추가",
   "Add Server": "서버 추가",
   "Add Skills": "스킬 추가",
-  "Add skills from the marketplace or install from a GitHub repository.": "마켓플레이스에서 스킬을 추가하거나 GitHub 저장소에서 설치하세요.",
   "Add to My Copilots": "내 Copilot에 추가",
   "Add your first MCP server": "첫 번째 MCP 서버를 추가하세요",
   "advanced": "고급",
@@ -375,8 +374,6 @@
   "Favorite": "즐겨찾기",
   "Feedback": "피드백",
   "Fetch": "가져오기",
-  "Fetch next batch from marketplace": "마켓플레이스에서 다음 항목 가져오기",
-  "Fetching marketplace results": "마켓플레이스 결과 불러오는 중",
   "File": "파일",
   "File {{filename}} queued for server parsing": "파일 {{filename}}이(가) 서버 파싱 대기열에 추가되었습니다",
   "File Chunks": "파일 청크",
@@ -613,7 +610,6 @@
   "No MCP servers parsed from clipboard": "클립보드에서 파싱된 MCP 서버가 없습니다.",
   "No models available": "사용 가능한 모델 없음",
   "No models found matching your search": "검색 결과와 일치하는 모델이 없습니다.",
-  "No more marketplace results for current query": "현재 검색어에 대한 마켓플레이스 결과가 더 이상 없습니다.",
   "No permission to write file": "파일 쓰기 권한 없음",
   "No results found": "결과가 없습니다",
   "No retry available": "재시도 불가",
@@ -1021,6 +1017,5 @@
   "Your HTML content has been published. You can access it via the link below.": "HTML 콘텐츠가 게시되었습니다. 아래 링크를 통해 접속할 수 있습니다.",
   "Your license has expired.": "라이선스가 만료되었습니다.",
   "Your license has expired. Please check your subscription or purchase a new one.": "라이선스가 만료되었습니다. 구독을 확인하거나 새로운 라이선스를 구매하세요.",
-  "Your license has expired. You can continue using your quota pack.": "라이선스가 만료되었습니다. 할당량 팩은 계속 사용하실 수 있습니다.",
-  "Your rating on the App Store would help make Chatbox even better!": "App Store에서 평점을 주시면 Chatbox을 더 나은 것으로 만들 수 있습니다!"
+  "Your license has expired. You can continue using your quota pack.": "라이선스가 만료되었습니다. 할당량 팩은 계속 사용하실 수 있습니다."
 }

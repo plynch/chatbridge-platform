@@ -41,7 +41,6 @@
   "Add Reference Image": "添加参考图",
   "Add Server": "添加服务器",
   "Add Skills": "添加技能",
-  "Add skills from the marketplace or install from a GitHub repository.": "从插件市场添加技能，或从 GitHub 仓库安装。",
   "Add to My Copilots": "添加到我的搭档",
   "Add your first MCP server": "添加您的第一个 MCP 服务器",
   "advanced": "其他",
@@ -375,8 +374,6 @@
   "Favorite": "收藏",
   "Feedback": "建议反馈",
   "Fetch": "获取",
-  "Fetch next batch from marketplace": "从商城获取下一批",
-  "Fetching marketplace results": "正在获取市场结果",
   "File": "文件",
   "File {{filename}} queued for server parsing": "文件 {{filename}} 已排队等待服务器解析",
   "File Chunks": "文件分块",
@@ -613,7 +610,6 @@
   "No MCP servers parsed from clipboard": "未从剪贴板解析到MCP服务器",
   "No models available": "没有可用模型",
   "No models found matching your search": "未找到符合您搜索条件的模型",
-  "No more marketplace results for current query": "当前搜索没有更多市场结果",
   "No permission to write file": "没有权限写入文件",
   "No results found": "未找到任何结果",
   "No retry available": "无重试可用",
@@ -1028,6 +1024,5 @@
   "Your HTML content has been published. You can access it via the link below.": "您的 HTML 内容已成功发布。您可以通过以下链接访问。",
   "Your license has expired.": "您的许可证已过期。",
   "Your license has expired. Please check your subscription or purchase a new one.": "您的 license 已过期。请检查您的订阅或重新购买。",
-  "Your license has expired. You can continue using your quota pack.": "您的许可证已过期。您可以继续使用您的配额包。",
-  "Your rating on the App Store would help make Chatbox even better!": "您的 App Store 评分将帮助 Chatbox 变得更好！"
+  "Your license has expired. You can continue using your quota pack.": "您的许可证已过期。您可以继续使用您的配额包。"
 }

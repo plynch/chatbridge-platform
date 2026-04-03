@@ -9,6 +9,7 @@ import type {
   ChatbridgePlatformInitMessage,
   ChatbridgePlatformToAppMessage,
 } from '@shared/chatbridge/contract'
+import { sanitizeAppErrorMessage, sanitizeAppSummary } from '@shared/chatbridge/sanitize'
 import { createMessage } from '@shared/types'
 import { IconApps, IconChevronDown, IconPlayerPause, IconSparkles } from '@tabler/icons-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -695,15 +696,23 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
           updateState(sessionId, manifest.id, message.payload)
           break
         case 'app.complete':
+          {
+          const safeSummary = sanitizeAppSummary(message.payload.summary) || `${manifest.name} session completed.`
           clearIframeLoadTimeout()
           setIframeLoadError(null)
           setWorkspaceRecoveryState(null)
-          completeApp(sessionId, manifest.id, message.payload)
-          void insertMessage(sessionId, createMessage('assistant', `${manifest.name}: ${message.payload.summary}`))
-          addToast(`${manifest.name}: ${message.payload.summary}`)
+          completeApp(sessionId, manifest.id, {
+            ...message.payload,
+            summary: safeSummary,
+          })
+          void insertMessage(sessionId, createMessage('assistant', `${manifest.name}: ${safeSummary}`))
+          addToast(`${manifest.name}: ${safeSummary}`)
           setDockOpen(sessionId, false)
           break
+          }
         case 'app.error':
+          {
+          const safeMessage = sanitizeAppErrorMessage(message.payload.message) || `${manifest.name} hit an error.`
           updateWorkspaceState(
             message.payload.code === 'auth-required'
               ? 'auth-required'
@@ -712,11 +721,12 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
                 : message.payload.code === 'timeout'
                   ? 'timeout'
                   : 'error',
-            message.payload.message,
+            safeMessage,
             message.payload.nextAction
           )
-          addToast(`${manifest.name}: ${message.payload.message}`)
+          addToast(`${manifest.name}: ${safeMessage}`)
           break
+          }
         case 'auth.request':
           void handleGoogleAuthRequest(message, manifest)
           break

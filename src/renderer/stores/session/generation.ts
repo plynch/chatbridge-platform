@@ -16,7 +16,6 @@ import {
 import { cloneMessage, getMessageText, mergeMessages } from '@shared/utils/message'
 import { identity, pickBy } from 'lodash'
 import { createModelDependencies } from '@/adapters'
-import * as appleAppStore from '@/packages/apple_app_store'
 import { buildContextForAI } from '@/packages/context-management'
 import {
   buildAttachmentWrapperPrefix,
@@ -272,7 +271,6 @@ export async function generate(
       default:
         throw new Error(`Unknown session type: ${session.type}, generate failed`)
     }
-    appleAppStore.tickAfterMessageGenerated()
   } catch (err: unknown) {
     const error = !(err instanceof Error) ? new Error(`${err}`) : err
     const isExpectedOCRError = error instanceof OCRError && error.cause instanceof BaseError

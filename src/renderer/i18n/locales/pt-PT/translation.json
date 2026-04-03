@@ -41,7 +41,6 @@
   "Add Reference Image": "Adicionar Imagem de Referência",
   "Add Server": "Adicionar Servidor",
   "Add Skills": "Adicionar Competências",
-  "Add skills from the marketplace or install from a GitHub repository.": "Adicionar competências do marketplace ou instalar a partir de um repositório GitHub.",
   "Add to My Copilots": "Adicionar aos meus Copilots",
   "Add your first MCP server": "Adicione o seu primeiro servidor MCP",
   "advanced": "avançado",
@@ -374,8 +373,6 @@
   "Favorite": "Favorito",
   "Feedback": "Feedback",
   "Fetch": "Buscar",
-  "Fetch next batch from marketplace": "Obter o próximo lote do marketplace",
-  "Fetching marketplace results": "A obter resultados do marketplace",
   "File": "Ficheiro",
   "File {{filename}} queued for server parsing": "Ficheiro {{filename}} adicionado à fila para análise do servidor",
   "File Chunks": "Fragmentos de Ficheiro",
@@ -612,7 +609,6 @@
   "No MCP servers parsed from clipboard": "Nenhum servidor MCP analisado da área de transferência",
   "No models available": "Nenhum modelo disponível",
   "No models found matching your search": "Nenhum modelo encontrado correspondente à sua pesquisa",
-  "No more marketplace results for current query": "Sem mais resultados no marketplace para a pesquisa atual",
   "No permission to write file": "Sem permissão para escrever ficheiro",
   "No results found": "Nenhum resultado encontrado",
   "No retry available": "Repetição não disponível",
@@ -1019,6 +1015,5 @@
   "Your HTML content has been published. You can access it via the link below.": "O seu conteúdo HTML foi publicado. Pode aceder a ele através do link abaixo.",
   "Your license has expired.": "A sua licença expirou.",
   "Your license has expired. Please check your subscription or purchase a new one.": "A sua licença expirou. Por favor, verifique a sua subscrição ou adquira uma nova.",
-  "Your license has expired. You can continue using your quota pack.": "A sua licença expirou. Pode continuar a usar o seu pacote de quotas.",
-  "Your rating on the App Store would help make Chatbox even better!": "Seu rating no App Store ajudará a tornar o Chatbox ainda melhor!"
+  "Your license has expired. You can continue using your quota pack.": "A sua licença expirou. Pode continuar a usar o seu pacote de quotas."
 }

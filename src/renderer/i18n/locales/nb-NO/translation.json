@@ -41,7 +41,6 @@
   "Add Reference Image": "Legg til referansebilde",
   "Add Server": "Legg til server",
   "Add Skills": "Legg til ferdigheter",
-  "Add skills from the marketplace or install from a GitHub repository.": "Legg til ferdigheter fra markedsplassen eller installer fra et GitHub-repositorium.",
   "Add to My Copilots": "Legg til mine Copilots",
   "Add your first MCP server": "Legg til din første MCP-server",
   "advanced": "Avansert",
@@ -375,8 +374,6 @@
   "Favorite": "Favoritt",
   "Feedback": "Tilbakemelding",
   "Fetch": "Hent",
-  "Fetch next batch from marketplace": "Hent neste pulje fra markedsplassen",
-  "Fetching marketplace results": "Henter resultater fra markedsplassen",
   "File": "Fil",
   "File {{filename}} queued for server parsing": "Filen {{filename}} er lagt i kø for serveranalyse",
   "File Chunks": "Filbiter",
@@ -613,7 +610,6 @@
   "No MCP servers parsed from clipboard": "Ingen MCP-servere tolket fra utklippstavle",
   "No models available": "Ingen modeller tilgjengelige",
   "No models found matching your search": "Ingen modeller funnet som samsvarer med søket ditt",
-  "No more marketplace results for current query": "Ingen flere markedsplassresultater for gjeldende søk",
   "No permission to write file": "Ingen tillatelse til å skrive fil",
   "No results found": "Ingen resultater funnet",
   "No retry available": "Ingen nytt forsøk tilgjengelig",
@@ -1020,6 +1016,5 @@
   "Your HTML content has been published. You can access it via the link below.": "Ditt HTML-innhold er publisert. Du finner det via lenken nedenfor.",
   "Your license has expired.": "Lisensen din har utløpt.",
   "Your license has expired. Please check your subscription or purchase a new one.": "Lisensen din har utløpt. Vennligst sjekk abonnementet ditt eller kjøp en ny.",
-  "Your license has expired. You can continue using your quota pack.": "Lisensen din har utløpt. Du kan fortsette å bruke kvotepakken din.",
-  "Your rating on the App Store would help make Chatbox even better!": "Din betyg på App Store hjelper til å gjøre Chatbox enda bedre!"
+  "Your license has expired. You can continue using your quota pack.": "Lisensen din har utløpt. Du kan fortsette å bruke kvotepakken din."
 }

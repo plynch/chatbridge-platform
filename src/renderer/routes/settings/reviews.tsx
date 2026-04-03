@@ -20,6 +20,8 @@ function statusColor(status: ChatbridgeRegistrationRecord['status']) {
       return 'green'
     case 'published':
       return 'blue'
+    case 'disabled':
+      return 'gray'
     case 'rejected':
       return 'red'
     default:
@@ -38,6 +40,7 @@ function RouteComponent() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [reviewNotes, setReviewNotes] = useState('')
   const [publishNotes, setPublishNotes] = useState('')
+  const [disableNotes, setDisableNotes] = useState('')
   const [snapshotEntryPath, setSnapshotEntryPath] = useState('')
   const [environment, setEnvironment] = useState<'staging' | 'production'>('production')
   const [error, setError] = useState<string | null>(null)
@@ -93,6 +96,7 @@ function RouteComponent() {
     if (!selectedRequest) {
       setReviewNotes('')
       setPublishNotes('')
+      setDisableNotes('')
       setSnapshotEntryPath('')
       return
     }
@@ -100,6 +104,7 @@ function RouteComponent() {
     setSelectedId(selectedRequest.id)
     setReviewNotes(selectedRequest.review?.notes || '')
     setPublishNotes(selectedRequest.publication?.notes || '')
+    setDisableNotes(selectedRequest.disablement?.notes || '')
     setSnapshotEntryPath(selectedRequest.publication?.snapshotEntryPath || `/reviewed-apps/${selectedRequest.manifest.id}/index.html`)
     setEnvironment(selectedRequest.publication?.environment || selectedRequest.requestedEnvironment || 'production')
   }, [selectedRequest])
@@ -183,6 +188,40 @@ function RouteComponent() {
       setLoading(false)
     }
   }, [adminToken, environment, loadRequests, publishNotes, reviewerName, selectedRequest, snapshotEntryPath])
+
+  const disableRequest = useCallback(async () => {
+    if (!selectedRequest || !adminToken) {
+      return
+    }
+
+    setLoading(true)
+    setError(null)
+    try {
+      const response = await fetch(`/api/chatbridge/registrations/${selectedRequest.id}/disable`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({
+          disableNotes,
+          reviewerName,
+        }),
+      })
+
+      const payload = (await response.json().catch(() => ({ error: 'Disable failed.' }))) as { error?: string }
+      if (!response.ok) {
+        throw new Error(payload.error || 'Disable failed.')
+      }
+
+      await loadRequests()
+      await refreshApprovedCatalog()
+    } catch (nextError) {
+      setError(nextError instanceof Error ? nextError.message : 'Disable failed.')
+    } finally {
+      setLoading(false)
+    }
+  }, [adminToken, disableNotes, loadRequests, reviewerName, selectedRequest])
 
   return (
     <Stack gap="lg" p="md">
@@ -326,14 +365,37 @@ function RouteComponent() {
                 value={publishNotes}
                 onChange={(event) => setPublishNotes(event.currentTarget.value)}
               />
-              <Button
-                radius="xl"
-                onClick={() => void publishRequest()}
-                loading={loading}
-                disabled={selectedRequest.status !== 'approved' && selectedRequest.status !== 'published'}
-              >
-                Publish reviewed snapshot
-              </Button>
+              <Group>
+                <Button
+                  radius="xl"
+                  onClick={() => void publishRequest()}
+                  loading={loading}
+                  disabled={
+                    selectedRequest.status !== 'approved' &&
+                    selectedRequest.status !== 'published' &&
+                    selectedRequest.status !== 'disabled'
+                  }
+                >
+                  {selectedRequest.status === 'disabled' ? 'Republish reviewed snapshot' : 'Publish reviewed snapshot'}
+                </Button>
+                <Button
+                  radius="xl"
+                  variant="light"
+                  color="red"
+                  onClick={() => void disableRequest()}
+                  loading={loading}
+                  disabled={selectedRequest.status !== 'published' && selectedRequest.status !== 'disabled'}
+                >
+                  Disable published app
+                </Button>
+              </Group>
+
+              <Textarea
+                label="Disable notes"
+                minRows={2}
+                value={disableNotes}
+                onChange={(event) => setDisableNotes(event.currentTarget.value)}
+              />
 
               {selectedRequest.publication && (
                 <Stack gap={4}>
@@ -341,6 +403,21 @@ function RouteComponent() {
                   <Text size="sm" c="dimmed">
                     {selectedRequest.publication.environment} · {selectedRequest.publication.snapshotEntryPath}
                   </Text>
+                </Stack>
+              )}
+
+              {selectedRequest.disablement && (
+                <Stack gap={4}>
+                  <Text fw={600}>Disablement</Text>
+                  <Text size="sm" c="dimmed">
+                    Disabled {new Date(selectedRequest.disablement.disabledAt).toLocaleString()}
+                    {selectedRequest.disablement.reviewerName ? ` by ${selectedRequest.disablement.reviewerName}` : ''}
+                  </Text>
+                  {selectedRequest.disablement.notes && (
+                    <Text size="sm" c="dimmed">
+                      {selectedRequest.disablement.notes}
+                    </Text>
+                  )}
                 </Stack>
               )}
             </Stack>

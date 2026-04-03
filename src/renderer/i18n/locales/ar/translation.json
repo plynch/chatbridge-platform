@@ -41,7 +41,6 @@
   "Add Reference Image": "إضافة صورة مرجعية",
   "Add Server": "إضافة خادم",
   "Add Skills": "إضافة مهارات",
-  "Add skills from the marketplace or install from a GitHub repository.": "أضف مهارات من المتجر أو ثبّتها من مستودع GitHub.",
   "Add to My Copilots": "إضافة إلى مساعديّ",
   "Add your first MCP server": "أضف أول خادم MCP لك",
   "advanced": "متقدم",
@@ -375,8 +374,6 @@
   "Favorite": "المفضلة",
   "Feedback": "التغذية الراجعة",
   "Fetch": "استرداد",
-  "Fetch next batch from marketplace": "جلب الدفعة التالية من المتجر",
-  "Fetching marketplace results": "جاري جلب نتائج المتجر",
   "File": "ملف",
   "File {{filename}} queued for server parsing": "ملف {{filename}} في قائمة انتظار تحليل الخادم",
   "File Chunks": "أجزاء الملف",
@@ -613,7 +610,6 @@
   "No MCP servers parsed from clipboard": "لم يتم استخلاص أي خوادم MCP من الحافظة",
   "No models available": "لا توجد نماذج متاحة",
   "No models found matching your search": "لم يتم العثور على نماذج مطابقة لبحثك",
-  "No more marketplace results for current query": "لا يوجد المزيد من نتائج المتجر للبحث الحالي",
   "No permission to write file": "لا يوجد إذن لكتابة الملف",
   "No results found": "لم يتم العثور على نتائج",
   "No retry available": "لا توجد إعادة محاولة متاحة",
@@ -1020,6 +1016,5 @@
   "Your HTML content has been published. You can access it via the link below.": "تم نشر محتوى HTML الخاص بك. يمكنك الوصول إليه عبر الرابط أدناه.",
   "Your license has expired.": "لقد انتهت صلاحية ترخيصك.",
   "Your license has expired. Please check your subscription or purchase a new one.": "انتهت صلاحية ترخيصك. يرجى التحقق من اشتراكك أو شراء ترخيص جديد.",
-  "Your license has expired. You can continue using your quota pack.": "انتهت صلاحية ترخيصك. يمكنك متابعة استخدام حزمة حصتك.",
-  "Your rating on the App Store would help make Chatbox even better!": "تقييمك في App Store سيساعد على جعل Chatbox أفضل!"
+  "Your license has expired. You can continue using your quota pack.": "انتهت صلاحية ترخيصك. يمكنك متابعة استخدام حزمة حصتك."
 }

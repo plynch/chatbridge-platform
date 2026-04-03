@@ -18,7 +18,7 @@ export type ChatbridgeAppPresentation = {
 }
 
 export type ChatbridgePlatformCapability = 'google-calendar.create-reminder'
-export type ChatbridgeRegistrationStatus = 'pending' | 'approved' | 'rejected' | 'published'
+export type ChatbridgeRegistrationStatus = 'pending' | 'approved' | 'rejected' | 'published' | 'disabled'
 export type ChatbridgeRegistrationEnvironment = 'staging' | 'production'
 export type ChatbridgeRegistrationReviewDecision = 'approved' | 'rejected'
 export type ChatbridgeAppErrorCode =
@@ -95,6 +95,12 @@ export type ChatbridgeRegistrationRecord = {
     snapshotEntryPath: string
     snapshotManifestPath: string
     snapshotVersion: string
+  }
+  disablement?: {
+    disabledAt: string
+    reviewerId?: string
+    reviewerName?: string
+    notes?: string
   }
 }
 

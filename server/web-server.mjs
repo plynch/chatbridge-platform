@@ -1573,6 +1573,7 @@ function sanitizeRegistrationRecord(record) {
     manifest: record.manifest,
     review: record.review,
     publication: record.publication,
+    disablement: record.disablement,
   }
 }
 
@@ -2138,7 +2139,7 @@ async function handleRegistrationPublishAction(req, res, url) {
   }
 
   const current = requests[index]
-  if (current.status !== 'approved' && current.status !== 'published') {
+  if (current.status !== 'approved' && current.status !== 'published' && current.status !== 'disabled') {
     return sendJson(res, 409, { error: 'Only approved apps can be published.' })
   }
 
@@ -2152,6 +2153,7 @@ async function handleRegistrationPublishAction(req, res, url) {
       ...current,
       status: 'published',
       updatedAt: now,
+      disablement: undefined,
       publication: {
         environment,
         publishedAt: now,
@@ -2172,6 +2174,55 @@ async function handleRegistrationPublishAction(req, res, url) {
       error: error instanceof Error ? error.message : 'Failed to publish registration.',
     })
   }
+}
+
+async function handleRegistrationDisableAction(req, res, url) {
+  if (req.method !== 'POST') {
+    res.writeHead(405, { Allow: 'POST' })
+    res.end()
+    return
+  }
+
+  if (!requireRegistrationAdmin(req, res)) {
+    return
+  }
+
+  const requestId = url.pathname.split('/').filter(Boolean).at(-2)
+  let payload
+  try {
+    const requestBody = await readRequestBody(req)
+    payload = requestBody.length ? JSON.parse(requestBody.toString('utf8')) : {}
+  } catch {
+    return sendJson(res, 400, { error: 'Invalid JSON body' })
+  }
+
+  const requests = await readRegistrationRecords()
+  const index = requests.findIndex((entry) => entry.id === requestId)
+  if (index === -1) {
+    return sendJson(res, 404, { error: 'Registration request not found' })
+  }
+
+  const current = requests[index]
+  if (current.status !== 'published' && current.status !== 'disabled') {
+    return sendJson(res, 409, { error: 'Only published apps can be disabled.' })
+  }
+
+  const now = new Date().toISOString()
+  const nextRecord = {
+    ...current,
+    status: 'disabled',
+    updatedAt: now,
+    disablement: {
+      disabledAt: now,
+      reviewerId: typeof payload?.reviewerId === 'string' ? payload.reviewerId.trim() || undefined : undefined,
+      reviewerName: typeof payload?.reviewerName === 'string' ? payload.reviewerName.trim() || undefined : undefined,
+      notes: typeof payload?.disableNotes === 'string' ? payload.disableNotes.trim() || undefined : undefined,
+    },
+  }
+
+  requests[index] = nextRecord
+  await writeRegistrationRecords(requests)
+  return sendJson(res, 200, { ok: true, request: nextRecord })
 }
 
 const server = http.createServer(async (req, res) => {
@@ -2217,6 +2268,10 @@ const server = http.createServer(async (req, res) => {
 
       if (url.pathname.endsWith('/publish')) {
         return await handleRegistrationPublishAction(req, res, url)
+      }
+
+      if (url.pathname.endsWith('/disable')) {
+        return await handleRegistrationDisableAction(req, res, url)
       }
 
       return await handleRegistrationItem(req, res, url)

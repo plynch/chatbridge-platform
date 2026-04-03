@@ -41,7 +41,6 @@
   "Add Reference Image": "参照画像を追加",
   "Add Server": "サーバーを追加",
   "Add Skills": "スキルを追加",
-  "Add skills from the marketplace or install from a GitHub repository.": "マーケットプレイスからスキルを追加するか、GitHubリポジトリからインストールしてください。",
   "Add to My Copilots": "マイCopilotに追加",
   "Add your first MCP server": "最初のMCPサーバーを追加",
   "advanced": "高度",
@@ -375,8 +374,6 @@
   "Favorite": "お気に入り",
   "Feedback": "フィードバック",
   "Fetch": "取得",
-  "Fetch next batch from marketplace": "マーケットプレイスから次のバッチを取得",
-  "Fetching marketplace results": "マーケットプレイスの結果を取得中",
   "File": "ファイル",
   "File {{filename}} queued for server parsing": "ファイル {{filename}} はサーバー解析のためキューに追加されました",
   "File Chunks": "ファイルチャンク",
@@ -613,7 +610,6 @@
   "No MCP servers parsed from clipboard": "クリップボードからMCPサーバーが解析されませんでした",
   "No models available": "利用可能なモデルがありません",
   "No models found matching your search": "検索条件に一致するモデルが見つかりません",
-  "No more marketplace results for current query": "現在の検索条件に一致するマーケットプレイスの結果はこれ以上ありません。",
   "No permission to write file": "ファイルを書き込む権限がありません",
   "No results found": "結果は見つかりませんでした",
   "No retry available": "再試行は利用できません",
@@ -1021,6 +1017,5 @@
   "Your HTML content has been published. You can access it via the link below.": "HTMLコンテンツが公開されました。以下のリンクからアクセスできます。",
   "Your license has expired.": "ライセンスの有効期限が切れました。",
   "Your license has expired. Please check your subscription or purchase a new one.": "ライセンスが期限切れです。サブスクリプションを確認するか、新しいものを購入してください。",
-  "Your license has expired. You can continue using your quota pack.": "ライセンスの有効期限が切れました。クォータパックは引き続きご利用いただけます。",
-  "Your rating on the App Store would help make Chatbox even better!": "App Storeでの評価は、Chatboxをさらに良くするのに役立ちます！"
+  "Your license has expired. You can continue using your quota pack.": "ライセンスの有効期限が切れました。クォータパックは引き続きご利用いただけます。"
 }
