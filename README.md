@@ -104,12 +104,29 @@ This repo's authoritative ChatBridge docs are the files above.
 
 For the early submission, the full submission bundle also includes:
 
-- a plugin system design document
-- a 3-5 minute demo script
-- an AI cost analysis
-- implementation specs for the platform, auth model, session lifecycle, and the three example apps
+- [Plugin system design](./submission/PLUGIN_SYSTEM_DESIGN.md)
+- [Demo script](./submission/DEMO_SCRIPT.md)
+- [AI cost analysis](./submission/AI_COST_ANALYSIS.md)
+- [Implementation plan](./submission/IMPLEMENTATION_PLAN.md)
+- [Agent handoff / guardrails](./AGENTS.md)
 
-Those submission artifacts were written in the top-level planning workspace used during the build, so they are not linked here as repository-relative files.
+Implementation specs used during the build:
+
+- [Platform contract spec](./specs/platform-contract.md)
+- [Auth capabilities spec](./specs/auth-capabilities.md)
+- [Session lifecycle spec](./specs/session-lifecycle.md)
+- [Platform UI shell spec](./specs/platform-ui-shell.md)
+- [Developer workflow spec](./specs/developer-workflow.md)
+- [Chess spec](./specs/chess.md)
+- [Vocab Builder spec](./specs/vocab-builder.md)
+- [Math Defender spec](./specs/math-defender.md)
+
+Build planning artifacts:
+
+- [Platform build stages](./plans/platform-build-stages.md)
+- [Chess build stages](./plans/chess-build-stages.md)
+- [Vocab Builder build stages](./plans/vocab-builder-build-stages.md)
+- [Math Defender build stages](./plans/math-defender-build-stages.md)
 
 ## Related Repos
 
@@ -148,3 +165,6 @@ If you are reviewing this repo for early submission, the most important files ar
 - [docs/chatbridge-plugin-api.md](./docs/chatbridge-plugin-api.md)
 - [docs/chatbridge-local-setup.md](./docs/chatbridge-local-setup.md)
 - [docs/README.md](./docs/README.md)
+- [submission/PLUGIN_SYSTEM_DESIGN.md](./submission/PLUGIN_SYSTEM_DESIGN.md)
+- [submission/DEMO_SCRIPT.md](./submission/DEMO_SCRIPT.md)
+- [submission/AI_COST_ANALYSIS.md](./submission/AI_COST_ANALYSIS.md)
