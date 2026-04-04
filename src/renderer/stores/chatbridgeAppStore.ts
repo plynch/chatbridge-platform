@@ -1,11 +1,16 @@
 import type {
   ChatbridgeAppCompletePayload,
+  ChatbridgeApprovedAppManifest,
   ChatbridgeAppSessionStatus,
   ChatbridgeAppStateUpdatePayload,
-  ChatbridgeApprovedAppManifest,
   ChatbridgeToolInvocation,
 } from '@shared/chatbridge/contract'
-import { sanitizeAppErrorMessage, sanitizeAppPromptKey, sanitizeAppPromptValue, sanitizeAppSummary } from '@shared/chatbridge/sanitize'
+import {
+  sanitizeAppErrorMessage,
+  sanitizeAppPromptKey,
+  sanitizeAppPromptValue,
+  sanitizeAppSummary,
+} from '@shared/chatbridge/sanitize'
 import { v4 as uuidv4 } from 'uuid'
 import { createStore, useStore } from 'zustand'
 import { combine, persist } from 'zustand/middleware'
@@ -83,8 +88,41 @@ function summarizeStateForPrompt(state: Record<string, unknown> | undefined) {
   return interestingEntries.join(', ')
 }
 
+function readSanitizedStringArray(value: unknown, limit: number) {
+  if (!Array.isArray(value)) {
+    return []
+  }
+
+  return value
+    .map((entry) => sanitizeAppPromptValue(entry))
+    .filter((entry): entry is string => Boolean(entry))
+    .slice(0, limit)
+}
+
+function readCandidateMoves(value: unknown) {
+  if (!Array.isArray(value)) {
+    return []
+  }
+
+  return value
+    .map((entry) => {
+      if (!entry || typeof entry !== 'object') {
+        return null
+      }
+
+      const move = 'move' in entry ? sanitizeAppPromptValue(entry.move) : ''
+      const reason = 'reason' in entry ? sanitizeAppPromptValue(entry.reason) : ''
+      if (!move || !reason) {
+        return null
+      }
+
+      return `${move} (${reason})`
+    })
+    .filter((entry): entry is string => Boolean(entry))
+    .slice(0, 3)
+}
+
 function summarizeChessStateForPrompt(state: Record<string, unknown>) {
-  const fen = sanitizeAppPromptValue(state.fen)
   const turn = sanitizeAppPromptValue(state.turn)
   const moveCount = typeof state.moveCount === 'number' ? state.moveCount : undefined
   const lastMove = sanitizeAppPromptValue(state.lastMove)
@@ -92,34 +130,49 @@ function summarizeChessStateForPrompt(state: Record<string, unknown>) {
   const playerColor = sanitizeAppPromptValue(state.playerColor)
   const aiDifficulty = sanitizeAppPromptValue(state.aiDifficulty)
   const result = sanitizeAppPromptValue(state.result)
-  const moveHistory = Array.isArray(state.moveHistory)
-    ? state.moveHistory.map((entry) => sanitizeAppPromptValue(entry)).filter((entry): entry is string => Boolean(entry)).slice(-24)
-    : []
+  const coachStatus = sanitizeAppPromptValue(state.coachStatus)
+  const phase = sanitizeAppPromptValue(state.phase)
+  const materialBalance = sanitizeAppPromptValue(state.materialBalance)
+  const positionFocus = sanitizeAppPromptValue(state.positionFocus)
+  const coachPrompt = sanitizeAppPromptValue(state.coachPrompt)
+  const moveTail = readSanitizedStringArray(state.moveTail, 8)
+  const candidateMoves = readCandidateMoves(state.candidateMoves)
 
   const details = [
+    coachStatus ? `coachStatus=${coachStatus}` : null,
     turn ? `turn=${turn}` : null,
     moveCount !== undefined ? `moves=${moveCount}` : null,
     lastMove ? `lastMove=${lastMove}` : null,
     playerColor ? `playerColor=${playerColor}` : null,
     opponent ? `opponent=${opponent}` : null,
     aiDifficulty ? `difficulty=${aiDifficulty}` : null,
+    phase ? `phase=${phase}` : null,
     result ? `result=${result}` : null,
   ].filter(Boolean)
 
-  const lines = ['Chess state:']
+  const lines = ['Chess coaching context:']
   if (details.length) {
     lines.push(`- ${details.join(', ')}`)
   }
-  if (moveHistory.length) {
-    lines.push(`- Move history (SAN): ${moveHistory.join(' ')}`)
+  if (materialBalance) {
+    lines.push(`- Material: ${materialBalance}`)
   }
-  if (fen) {
-    lines.push(`- Current FEN: ${fen}`)
+  if (positionFocus) {
+    lines.push(`- Focus: ${positionFocus}`)
+  }
+  if (candidateMoves.length) {
+    lines.push(`- Suggested candidate moves: ${candidateMoves.join('; ')}`)
+  }
+  if (moveTail.length) {
+    lines.push(`- Recent moves: ${moveTail.join(' ')}`)
+  }
+  if (coachPrompt) {
+    lines.push(`- App coaching prompt: ${coachPrompt}`)
   }
   return lines.join('\n')
 }
 
-function buildAppStatePrompt(appId: string, state: Record<string, unknown> | undefined) {
+export function buildAppStatePrompt(appId: string, state: Record<string, unknown> | undefined) {
   if (!state) {
     return ''
   }
@@ -171,11 +224,13 @@ export const chatbridgeAppStore = createStore(
                   appSessions: {
                     ...conversation.appSessions,
                     [manifest.id]: {
-                    ...nextSession,
+                      ...nextSession,
                       status:
                         nextSession.status === 'complete'
                           ? 'paused'
-                          : nextSession.status === 'error' || nextSession.status === 'blocked' || nextSession.status === 'timeout'
+                          : nextSession.status === 'error' ||
+                              nextSession.status === 'blocked' ||
+                              nextSession.status === 'timeout'
                             ? 'launching'
                             : nextSession.status || 'launching',
                       updatedAt: Date.now(),
@@ -372,7 +427,12 @@ export const chatbridgeAppStore = createStore(
           })
         },
 
-        setSessionStatus: (chatSessionId: string, appId: string, status: ChatbridgeAppSessionStatus, message?: string) => {
+        setSessionStatus: (
+          chatSessionId: string,
+          appId: string,
+          status: ChatbridgeAppSessionStatus,
+          message?: string
+        ) => {
           set((state) => {
             const conversation = state.conversations[chatSessionId]
             const session = conversation?.appSessions[appId]
