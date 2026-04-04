@@ -19,7 +19,7 @@ RUN pnpm install --frozen-lockfile
 
 COPY . .
 
-RUN pnpm build:web
+RUN pnpm build:web:release
 
 FROM node:20.19.2-bookworm-slim AS runtime
 

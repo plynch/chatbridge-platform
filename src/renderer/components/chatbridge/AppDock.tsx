@@ -113,6 +113,7 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
   const navigate = useNavigate()
   const approvedAppCatalog = useApprovedAppCatalog()
   const iframeRef = useRef<HTMLIFrameElement>(null)
+  const readyWorkspaceKeyRef = useRef<string | null>(null)
   const pendingGoogleAuthRef = useRef<{ appId: string; requestId: string } | null>(null)
   const googleAuthWatchRef = useRef<number | null>(null)
   const [iframeNonce, setIframeNonce] = useState(0)
@@ -192,7 +193,13 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
         latestSummary: activeSession.latestSummary,
       },
     }
-  }, [activeManifest, activeSession, sessionId])
+  }, [activeManifest?.id, activeManifest?.tools, activeManifest?.version, activeSession?.appSessionId, sessionId])
+
+  useEffect(() => {
+    if (!activeWorkspaceKey) {
+      readyWorkspaceKeyRef.current = null
+    }
+  }, [activeWorkspaceKey])
 
   const postToActiveApp = useCallback(
     (message: ChatbridgePlatformToAppMessage) => {
@@ -687,6 +694,7 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
           clearIframeLoadTimeout()
           setIframeLoadError(null)
           setWorkspaceRecoveryState(null)
+          readyWorkspaceKeyRef.current = activeWorkspaceKey
           markReady(sessionId, manifest.id, message.payload?.summary)
           break
         case 'app.state.update':
@@ -738,7 +746,7 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
 
     window.addEventListener('message', handleAppMessage)
     return () => window.removeEventListener('message', handleAppMessage)
-  }, [activeManifest, activeSession, clearIframeLoadTimeout, completeApp, handleCapabilityRequest, handleGoogleAuthRequest, markReady, sessionId, updateState, updateWorkspaceState])
+  }, [activeManifest, activeSession, activeWorkspaceKey, clearIframeLoadTimeout, completeApp, handleCapabilityRequest, handleGoogleAuthRequest, markReady, sessionId, updateState, updateWorkspaceState])
 
   useEffect(() => {
     if (!supportsGoogleCalendarConnection) {
@@ -838,6 +846,7 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
   const onLoadIframe = useCallback(() => {
     clearIframeLoadTimeout()
     setIframeLoadError(null)
+    readyWorkspaceKeyRef.current = null
     if (activeManifest) {
       setSessionStatus(sessionId, activeManifest.id, 'loading', `Loading ${activeManifest.name}...`)
     }
@@ -883,7 +892,7 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
   }, [activeManifest, activeSession, markInvocationDelivered, postToActiveApp, sessionId])
 
   useEffect(() => {
-    if (!canRenderActiveApp || !platformInitMessage || !activeSession) {
+    if (!canRenderActiveApp || !platformInitMessage || !activeWorkspaceKey) {
       return
     }
 
@@ -891,12 +900,22 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
     const maxAttempts = 10
 
     const sendInit = () => {
+      if (readyWorkspaceKeyRef.current === activeWorkspaceKey) {
+        return false
+      }
       postToActiveApp(platformInitMessage)
+      return true
     }
 
-    sendInit()
+    if (!sendInit()) {
+      return
+    }
 
     const retryTimer = window.setInterval(() => {
+      if (readyWorkspaceKeyRef.current === activeWorkspaceKey) {
+        window.clearInterval(retryTimer)
+        return
+      }
       attempts += 1
       sendInit()
       if (attempts >= maxAttempts) {
@@ -907,7 +926,7 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
     return () => {
       window.clearInterval(retryTimer)
     }
-  }, [activeSession, canRenderActiveApp, platformInitMessage, postToActiveApp])
+  }, [activeWorkspaceKey, canRenderActiveApp, platformInitMessage, postToActiveApp])
 
   const openSelectedApp = useCallback(
     (appId: string) => {
@@ -968,7 +987,7 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
     if (platformGoogleStatus === 'connected') {
       return (
         <span className="rounded-full border border-[var(--mantine-color-green-4)] bg-[var(--mantine-color-green-0)] px-3 py-1 text-[var(--mantine-color-green-8)]">
-          Google connected
+          Google access ready
         </span>
       )
     }
@@ -979,7 +998,7 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
         className="inline-flex items-center gap-1 rounded-full border border-[var(--mantine-color-gray-3)] px-3 py-1 text-xs hover:text-[var(--mantine-color-text)]"
         onClick={startPlatformGoogleConnect}
       >
-        {platformGoogleStatus === 'connecting' ? 'Connecting Google...' : 'Connect Google'}
+        {platformGoogleStatus === 'connecting' ? 'Refreshing Google...' : 'Refresh Google access'}
       </button>
     )
   }
