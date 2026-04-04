@@ -25,6 +25,22 @@ const apps = [
   },
 ]
 
+const syncMode = process.env.CHATBRIDGE_REVIEWED_APPS_MODE || 'auto'
+
+function gitStatus(repoDir) {
+  const result = spawnSync('git', ['status', '--short'], {
+    cwd: repoDir,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'ignore'],
+  })
+
+  if (result.status !== 0) {
+    return null
+  }
+
+  return result.stdout.trim()
+}
+
 function runBuild(repoDir, basePath) {
   const result = spawnSync('pnpm', ['build'], {
     cwd: repoDir,
@@ -91,7 +107,32 @@ await mkdir(platformPublicRoot, { recursive: true })
 const approvedCatalog = JSON.parse(await readFile(approvedCatalogPath, 'utf8'))
 const canBuildFromSiblingRepos = apps.every((app) => existsSync(app.repoDir))
 
-if (canBuildFromSiblingRepos) {
+if (syncMode === 'committed') {
+  for (const app of apps) {
+    await verifyCommittedSnapshot(app, approvedCatalog)
+  }
+  console.log('\nUsing committed reviewed app snapshots in platform/public/reviewed-apps because CHATBRIDGE_REVIEWED_APPS_MODE=committed.')
+} else if (syncMode === 'rebuild') {
+  if (!canBuildFromSiblingRepos) {
+    throw new Error('CHATBRIDGE_REVIEWED_APPS_MODE=rebuild requires sibling plugin repos to exist.')
+  }
+  for (const app of apps) {
+    await syncSnapshot(app, approvedCatalog)
+  }
+  console.log('\nReviewed app snapshots rebuilt from sibling repos and synced into platform/public/reviewed-apps.')
+} else if (canBuildFromSiblingRepos) {
+  const dirtyRepos = apps
+    .map((app) => ({ app, status: gitStatus(app.repoDir) }))
+    .filter((entry) => entry.status)
+
+  if (dirtyRepos.length > 0) {
+    console.warn('\n[chatbridge] Warning: rebuilding reviewed snapshots from dirty sibling repos:')
+    for (const entry of dirtyRepos) {
+      console.warn(`- ${entry.app.id}: ${entry.status}`)
+    }
+    console.warn('[chatbridge] Use CHATBRIDGE_REVIEWED_APPS_MODE=committed (or pnpm build:web:release) for a clean release build.\n')
+  }
+
   for (const app of apps) {
     await syncSnapshot(app, approvedCatalog)
   }

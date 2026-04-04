@@ -1,22 +1,24 @@
 {
-  "name": "xyz.chatboxapp.ce",
-  "productName": "xyz.chatboxapp.ce",
+  "name": "chatbridge-platform",
+  "productName": "ChatBridge",
   "version": "0.0.1",
   "engines": {
     "node": ">=20.0.0 <23.0.0",
     "pnpm": ">=10.17.0"
   },
   "private": true,
-  "description": "A desktop client for multiple cutting-edge AI models",
+  "description": "ChatBridge platform shell for approved K-12 learning apps",
   "main": "out/main/main.js",
   "scripts": {
     "generate:model-snapshot": "pnpm exec tsx scripts/generate-model-snapshot.ts",
     "sync:reviewed-apps": "node scripts/prepare-reviewed-apps.mjs",
+    "sync:reviewed-apps:committed": "cross-env CHATBRIDGE_REVIEWED_APPS_MODE=committed node scripts/prepare-reviewed-apps.mjs",
     "build": "electron-vite build",
     "build:main": "electron-vite build",
     "build:preload": "electron-vite build",
     "build:renderer": "electron-vite build",
     "build:web": "pnpm run sync:reviewed-apps && cross-env CHATBOX_BUILD_PLATFORM=web electron-vite build",
+    "build:web:release": "pnpm run sync:reviewed-apps:committed && cross-env CHATBOX_BUILD_PLATFORM=web electron-vite build",
     "delete-sourcemaps": "ts-node ./.erb/scripts/delete-source-maps-runner.js",
     "postinstall": "node .erb/scripts/postinstall.cjs",
     "package": "ts-node ./.erb/scripts/clean.js && pnpm run build && electron-builder build --publish never",
@@ -63,12 +65,11 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/chatboxai/chatbox.git"
+    "url": "https://github.com/plynch/chatbridge-platform.git"
   },
   "keywords": [],
   "author": {
-    "name": "bennhuang",
-    "email": "tohuangbin@gmail.com"
+    "name": "Patrick Lynch"
   },
   "devDependencies": {
     "@ai-sdk/anthropic": "^3.0.6",
