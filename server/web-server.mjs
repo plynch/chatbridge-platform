@@ -386,6 +386,24 @@ async function fetchGoogleToken(params) {
   return response.json()
 }
 
+async function fetchGoogleTokenInfo(accessToken) {
+  if (typeof accessToken !== 'string' || !accessToken) {
+    return null
+  }
+
+  const url = new URL('https://oauth2.googleapis.com/tokeninfo')
+  url.searchParams.set('access_token', accessToken)
+
+  const response = await fetch(url)
+  if (!response.ok) {
+    const text = await response.text().catch(() => '')
+    console.warn('[google-oauth] tokeninfo failed', response.status, text)
+    return null
+  }
+
+  return response.json()
+}
+
 async function refreshGoogleAccessToken(refreshToken) {
   const tokenResponse = await fetchGoogleToken({
     client_id: googleClientId,
@@ -810,7 +828,14 @@ async function handleGoogleAuthCallback(req, res, url) {
       throw new Error('ChatBridge account session is required before connecting Google')
     }
 
-    const grantedScope = tokenResponse.scope || previousTokens?.scope || GOOGLE_SCOPES.join(' ')
+    const tokenInfo = tokenResponse.access_token ? await fetchGoogleTokenInfo(tokenResponse.access_token) : null
+    const grantedScope = Array.from(
+      new Set([
+        ...parseScopeList(tokenResponse.scope),
+        ...parseScopeList(tokenInfo?.scope),
+        ...parseScopeList(previousTokens?.scope),
+      ])
+    ).join(' ')
     if (!hasRequiredGoogleCalendarScope(grantedScope)) {
       throw new Error('Google did not grant Calendar event access')
     }
@@ -865,14 +890,20 @@ async function handleGoogleAuthCallback(req, res, url) {
     clearCookie(res, req, GOOGLE_STATE_COOKIE)
     const targetOrigin = storedState.appOrigin
     const returnTo = sanitizeReturnToPath(storedState.returnTo)
+    const authErrorCode =
+      error instanceof Error && error.message.includes('Calendar event access') ? 'scopeMissing' : 'error'
     const redirectTarget = returnTo
-      ? `${returnTo}${returnTo.includes('?') ? '&' : '?'}googleAuth=error${storedState.platformSignIn ? '&chatbridgeAccount=error' : ''}`
+      ? `${returnTo}${returnTo.includes('?') ? '&' : '?'}googleAuth=${authErrorCode}${storedState.platformSignIn ? '&chatbridgeAccount=error' : ''}`
       : null
     const html = `<!doctype html>
 <html>
   <body>
     <script>
-      const message = { type: 'chatbridge.google.auth.result', payload: { status: 'error', message: 'Google connection failed.' } };
+      const message = { type: 'chatbridge.google.auth.result', payload: { status: 'error', message: ${JSON.stringify(
+        error instanceof Error && error.message.includes('Calendar event access')
+          ? 'Google did not grant Calendar access.'
+          : 'Google connection failed.'
+      )} } };
       if (${JSON.stringify(Boolean(redirectTarget))}) {
         window.location.replace(${JSON.stringify(redirectTarget)});
       } else if (window.opener) {

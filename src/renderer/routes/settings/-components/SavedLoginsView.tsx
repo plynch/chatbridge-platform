@@ -102,6 +102,22 @@ export default function SavedLoginsView() {
       return
     }
 
+    if (authState === 'scopeMissing') {
+      setProviders((current) =>
+        current.map((provider) =>
+          provider.id === 'google'
+            ? {
+                ...provider,
+                status: 'error',
+                message: 'Google did not grant Calendar access. Try again and approve Calendar to use reminders.',
+              }
+            : provider
+        )
+      )
+      addToast('Google sign-in succeeded, but Calendar access was not granted.')
+      return
+    }
+
     setProviders((current) =>
       current.map((provider) =>
         provider.id === 'google'
