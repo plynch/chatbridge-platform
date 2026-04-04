@@ -1024,7 +1024,8 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
               ? ''
               : `Opening ${activeManifest.name}...`
     const workspaceStatus = workspaceRecoveryState?.status || activeSession?.status || (isVerifyingRemoteApp ? 'verifying' : 'launching')
-    const showWorkspaceOverlay = !canRenderActiveApp || ['launching', 'verifying', 'loading', 'auth-required', 'capability-pending', 'timeout', 'blocked', 'error'].includes(workspaceStatus)
+    const showBlockingWorkspaceOverlay =
+      !canRenderActiveApp || ['auth-required', 'capability-pending', 'timeout', 'blocked', 'error'].includes(workspaceStatus)
 
     return (
       <div className="flex min-h-0 flex-1 flex-col bg-[var(--mantine-color-body)]">
@@ -1052,7 +1053,7 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
                   updateWorkspaceState('error', message, 'retry')
                 }}
               />
-              {showWorkspaceOverlay && (
+              {showBlockingWorkspaceOverlay && (
                 <div className="absolute inset-0 flex items-center justify-center px-6 py-10">
                   <div className="flex w-full max-w-xl flex-col items-center rounded-[32px] border border-[rgba(27,31,35,0.08)] bg-[rgba(255,255,255,0.9)] px-8 py-10 text-center shadow-[0_24px_60px_rgba(28,35,59,0.12)] backdrop-blur-sm">
                     <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--mantine-color-blue-7)]">
