@@ -56,7 +56,7 @@ const knowledgeBaseInitPromise = import('./knowledge-base/index.js')
     log.error('[KB] Failed to initialize knowledge base during bootstrap:', error)
   })
 
-// 这行代码是解决 Windows 通知的标题和图标不正确的问题，标题会错误显示成 electron.app.Chatbox
+// 这行代码是解决 Windows 通知的标题和图标不正确的问题，标题会错误显示成 electron.app.ChatBridge
 // 参考：https://stackoverflow.com/questions/65859634/notification-from-electron-shows-electron-app-electron
 if (process.platform === 'win32') {
   app.setAppUserModelId(app.name)
@@ -192,7 +192,7 @@ function createTray() {
       accelerator: 'Command+Q',
     },
   ])
-  tray.setToolTip('Chatbox')
+  tray.setToolTip('ChatBridge')
   tray.setContextMenu(contextMenu)
   tray.on('double-click', showOrHideWindow)
   return tray
@@ -635,15 +635,6 @@ ipcMain.handle('getConfig', (event) => {
 
 ipcMain.handle('getSettings', (event) => {
   return getSettings()
-})
-
-ipcMain.handle('shouldShowAboutDialogWhenStartUp', (event) => {
-  const currentVersion = app.getVersion()
-  if (store.get('lastShownAboutDialogVersion', '') === currentVersion) {
-    return false
-  }
-  store.set('lastShownAboutDialogVersion', currentVersion)
-  return true
 })
 
 ipcMain.handle('appLog', (event, dataJson) => {

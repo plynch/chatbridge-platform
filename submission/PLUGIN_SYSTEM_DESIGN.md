@@ -224,7 +224,7 @@ The registration contract is real and structured. Apps are not hardcoded one-off
 
 Registration is now self-serve at intake time, but not self-approving.
 
-For early submission, we should describe the current system honestly as:
+For the final submission, we should describe the current system honestly as:
 
 - a self-serve registration intake API
 - an approval-based promotion flow into the approved catalog
@@ -494,6 +494,51 @@ The production model now addresses that directly by serving reviewed app snapsho
 - how quickly the platform can revoke a bad app from the approved catalog
 - whether future self-serve registration preserves the same review boundary
 
+## Scaling to 10,000 Concurrent Requests
+
+The grader feedback from the earlier submission checkpoint called out the next architectural question correctly: the main challenge after trust and safety is scale.
+
+The first important distinction is that ChatBridge traffic is mixed:
+
+- time spent inside Chess, Vocab Builder, and Math Defender is mostly client-side
+- host chat generations and provider-backed reminder routes are server-side hot paths
+- registration review traffic is admin traffic and not part of normal student load
+
+That means `10,000` simultaneous students inside apps is not the same as `10,000` simultaneous host-chat generations.
+
+### Most likely bottlenecks
+
+1. **Host chat inference and provider throughput**
+- this is the biggest bottleneck
+- streaming model calls are the most latency-sensitive and network-heavy part of the system
+- if `10,000` requests hit the host chat path at once, outbound model concurrency and provider rate limits become the first hard limit
+
+2. **App-session and capability endpoints**
+- `/api/chatbridge/app-session-token`
+- `/api/chatbridge/auth/google/status`
+- `/api/chatbridge/capabilities/google-calendar/create`
+
+These routes are lighter than model inference, but they still sit on the hot user path for launching authenticated apps and creating reminders.
+
+3. **Frontend cold-start performance**
+- the heaviest reviewed app bundles, especially game assets, can become a real scaling problem on weak school devices even if the server is healthy
+- this is a client bottleneck rather than a trust-boundary bottleneck, but it still affects the real classroom experience
+
+### Lower-risk paths
+
+- reviewed app snapshots are static files and can be cached behind a CDN
+- manifest verification at launch is a lightweight fetch against reviewed static assets
+- registration review storage is not on the main student request path
+
+### Next scale mitigations
+
+- keep app gameplay and study loops deterministic and client-side wherever possible
+- isolate host chat generation behind horizontally scalable stateless workers
+- cache approved catalog reads aggressively
+- move provider/session state to shared durable storage so scale is not tied to one web instance
+- rate-limit provider-backed capability routes separately from the main chat path
+- reduce the largest frontend bundles so app launch stays fast on classroom hardware
+
 ## What the Current System Demonstrates
 
 The current app set shows multiple integration patterns:
@@ -529,7 +574,7 @@ Together, these apps demonstrate:
 
 ## Honest MVP Gaps
 
-The current system is strong enough for early submission, but it is important to be honest about the remaining gaps:
+The current system is strong enough for the final submission, but it is important to be honest about the remaining gaps:
 
 1. **Publication is approval-based, not self-publishing**
 - developers can submit manifests programmatically, but they cannot publish themselves directly into production
@@ -537,11 +582,14 @@ The current system is strong enough for early submission, but it is important to
 2. **Safety review is mostly architectural, not human-moderation tooling**
 - the platform has strong boundaries and now has a minimal admin review console, but not a full teacher/admin moderation suite
 
-3. **State awareness depends on app summaries**
-- the chatbot only knows what apps report through the bridge
+3. **State awareness is intentionally partial**
+- the chatbot sees structured app updates and low-trust summaries, not the app's full internal state tree
 
 4. **Capability set is still small**
 - this is good for safety, but the platform capability layer is still early
+
+5. **Scale work is still ahead of us**
+- the architecture is pilot-friendly today, but `10,000` simultaneous host-chat requests would require stronger throughput planning around model calls and capability endpoints
 
 These are acceptable MVP limitations as long as we present them clearly.
 
@@ -590,4 +638,4 @@ It is not a self-publishing plugin ecosystem yet, but it does solve the core eng
 - apps signal completion
 - the platform enforces trust, auth, and capability boundaries
 
-That is a strong early-submission answer to the core plugin-system challenge.
+That is a strong final-submission answer to the core plugin-system challenge.

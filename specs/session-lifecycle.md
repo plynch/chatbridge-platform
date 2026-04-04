@@ -36,12 +36,20 @@ For the early build, the platform should track:
 
 ## Lifecycle States
 
+The current platform uses a more explicit workspace state machine than the original early-build draft:
+
 - `launching`
+- `verifying`
+- `loading`
+- `ready`
 - `active`
-- `awaiting_auth`
 - `paused`
+- `auth-required`
+- `capability-pending`
+- `timeout`
+- `blocked`
+- `error`
 - `complete`
-- `failed`
 
 ## Core Transitions
 
@@ -53,7 +61,8 @@ For the early build, the platform should track:
 4. Platform loads the iframe
 5. Platform sends `platform.init`
 6. App sends `app.ready`
-7. Session becomes `active`
+7. Session becomes `ready`
+8. Session becomes `active` once the app is visible and interactive
 
 ### Active Use
 
@@ -64,9 +73,9 @@ For the early build, the platform should track:
 ### Auth Pause
 
 - App sends `auth.request`
-- Platform marks session `awaiting_auth`
+- Platform marks session `auth-required` or `capability-pending`
 - Platform completes auth or capability action
-- Session returns to `active` or `failed`
+- Session returns to `active` or `error`
 
 ### Completion
 
@@ -78,7 +87,7 @@ For the early build, the platform should track:
 ### Failure
 
 - App sends `app.error`, or iframe/app load fails
-- Platform marks session `failed`
+- Platform marks session `error`, `timeout`, or `blocked`
 - Platform shows clear UI state and keeps chat usable
 
 ### Pause

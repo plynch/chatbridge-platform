@@ -1,5 +1,5 @@
 import { createReadStream, existsSync, statSync } from 'node:fs'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import http from 'node:http'
 import path from 'node:path'
@@ -15,6 +15,7 @@ const approvedCatalogPath = path.resolve(__dirname, '../src/shared/chatbridge/ap
 const registrationStorageDir = process.env.CHATBRIDGE_REGISTRATION_STORAGE_DIR || path.resolve(__dirname, '../.chatbridge-data')
 const registrationStorePath = path.join(registrationStorageDir, 'registration-requests.json')
 const providerConnectionStorePath = path.join(registrationStorageDir, 'provider-connections.json')
+const auditLogPath = path.join(registrationStorageDir, 'audit-log.jsonl')
 const registrationDatabaseUrl = process.env.CHATBRIDGE_REGISTRATION_DATABASE_URL || ''
 const registrationDatabaseAuthToken = process.env.CHATBRIDGE_REGISTRATION_DATABASE_AUTH_TOKEN || ''
 const registrationAdminToken = process.env.CHATBRIDGE_ADMIN_TOKEN || ''
@@ -248,6 +249,24 @@ function shortUid(value) {
 
 function logReminderDebug(tag, details = {}) {
   console.warn(`[chatbridge-reminder] ${tag}`, details)
+  void appendAuditLog({
+    type: tag,
+    area: 'chatbridge-capability',
+    details,
+  })
+}
+
+async function appendAuditLog(entry) {
+  try {
+    await mkdir(registrationStorageDir, { recursive: true })
+    const payload = {
+      recordedAt: new Date().toISOString(),
+      ...entry,
+    }
+    await appendFile(auditLogPath, `${JSON.stringify(payload)}\n`, 'utf8')
+  } catch (error) {
+    console.warn('[chatbridge-audit] failed to persist audit event', error)
+  }
 }
 
 function parseScopeList(value) {
@@ -2134,6 +2153,17 @@ async function handleRegistrationReviewAction(req, res, url) {
 
   requests[index] = nextRecord
   await writeRegistrationRecords(requests)
+  await appendAuditLog({
+    type: 'registration.review',
+    area: 'chatbridge-registration',
+    details: {
+      requestId,
+      appId: current.manifest.id,
+      decision,
+      reviewerId: nextRecord.review?.reviewerId || null,
+      reviewerName: nextRecord.review?.reviewerName || null,
+    },
+  })
   return sendJson(res, 200, { ok: true, request: nextRecord })
 }
 
@@ -2199,6 +2229,18 @@ async function handleRegistrationPublishAction(req, res, url) {
 
     requests[index] = nextRecord
     await writeRegistrationRecords(requests)
+    await appendAuditLog({
+      type: 'registration.publish',
+      area: 'chatbridge-registration',
+      details: {
+        requestId,
+        appId: current.manifest.id,
+        environment,
+        snapshotEntryPath,
+        reviewerId: nextRecord.publication?.reviewerId || null,
+        reviewerName: nextRecord.publication?.reviewerName || null,
+      },
+    })
     return sendJson(res, 200, { ok: true, request: nextRecord })
   } catch (error) {
     return sendJson(res, 400, {
@@ -2253,6 +2295,16 @@ async function handleRegistrationDisableAction(req, res, url) {
 
   requests[index] = nextRecord
   await writeRegistrationRecords(requests)
+  await appendAuditLog({
+    type: 'registration.disable',
+    area: 'chatbridge-registration',
+    details: {
+      requestId,
+      appId: current.manifest.id,
+      reviewerId: nextRecord.disablement?.reviewerId || null,
+      reviewerName: nextRecord.disablement?.reviewerName || null,
+    },
+  })
   return sendJson(res, 200, { ok: true, request: nextRecord })
 }
 

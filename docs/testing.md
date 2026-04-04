@@ -1,180 +1,195 @@
-# Testing Strategy and Implementation
+# ChatBridge Testing and Verification
 
-## Current Testing Infrastructure
+## Purpose
 
-### Test Framework
-- **Vitest** - Modern, ESM-first test runner with excellent TypeScript support
-- **@ai-sdk/provider-utils/test** - Mock server utilities for AI provider testing
-- **Testing Library** - Component testing utilities
+This document describes the verification layers that matter for the ChatBridge final submission.
 
-### Test Configuration
-```typescript
-// vitest.config.ts
-export default defineConfig({
-  test: {
-    globals: true,
-    environment: 'node',
-    env: {
-      NODE_ENV: 'test',
-    },
-    include: ['src/**/*.{test,spec}.{ts,tsx}'],
-    exclude: ['node_modules', 'dist', 'release', '.erb'],
-  }
-})
+The goal is not generic coverage. The goal is confidence in the actual platform promise:
+
+- chat launches approved apps correctly
+- apps render inside the workspace
+- apps report state and completion back into chat
+- platform-owned Google-backed reminders work
+- reviewed production snapshots stay reproducible across repos
+
+## Repo-Level Build Checks
+
+From clean repos, these commands should pass:
+
+### Platform
+
+```bash
+cd repos/chatbridge-platform
+pnpm --config.engine-strict=false build:web
 ```
 
-### Test Commands
-- `npm run test` - Run all tests once
-- `npm run test:watch` - Run tests in watch mode
-- `npm run test:ui` - Launch Vitest UI for interactive testing
-- `npm run test:coverage` - Run tests with coverage report
+What this verifies:
 
-## Existing Test Coverage
+- the platform web shell builds
+- the build uses the committed reviewed snapshots already checked into the platform repo
+- submission packaging does not depend on the state of sibling plugin repos
 
-### ✅ Completed Tests
+If you intentionally want to rebuild all three external app repos into fresh reviewed snapshots before the platform bundle is produced:
 
-1. **AI Provider Adapters** (`src/shared/models/`)
-   - OpenAI streaming and tool calls
-   - Error handling (rate limits, network errors)
-   - Message format conversion
-   - Stream parsing and response handling
-
-2. **Utility Functions** (`src/shared/utils/`)
-   - API URL normalization (`llm_utils.test.ts`)
-   - Message sequencing and merging
-   - ContentParts array handling
-
-3. **Content Processing** (`src/renderer/`)
-   - Base64 image parsing (`base64.test.ts`)
-   - LaTeX rendering (`latex.test.ts`)
-   - Provider configuration parsing (`provider-config.test.ts`)
-
-4. **Message Handling** (`src/renderer/utils/`)
-   - Message role sequencing
-   - Empty message filtering
-   - Multi-part content merging
-   - Image content handling
-
-## Testing Patterns and Best Practices
-
-### Mock Server Pattern
-For AI provider testing, use `createTestServer` from `@ai-sdk/provider-utils/test`:
-
-```typescript
-import { createTestServer } from '@ai-sdk/provider-utils/test'
-
-const server = createTestServer({
-  'https://api.openai.com/v1/chat/completions': {
-    headers: { 'Content-Type': 'text/event-stream' },
-    chunks: [
-      'data: {"id":"1","object":"chat.completion.chunk","choices":[{"delta":{"content":"Hello"}}]}\n\n',
-      'data: [DONE]\n\n',
-    ]
-  }
-})
+```bash
+cd repos/chatbridge-platform
+pnpm --config.engine-strict=false build:web:rebuild
 ```
 
-### Handling Dynamic Responses
-Use `callNumber` parameter for different responses per call:
+Use this only when you explicitly want the platform bundle to reflect local sibling plugin repo changes.
 
-```typescript
-const server = createTestServer({
-  'https://api.openai.com/v1/chat/completions': ({ callNumber }) => ({
-    chunks: callNumber === 0 
-      ? ['data: {"choices":[{"delta":{"tool_calls":[...]}}]}\n\n']
-      : ['data: {"choices":[{"delta":{"content":"Result"}}]}\n\n']
-  })
-})
+### Chess
+
+```bash
+cd repos/chatbridge-plugin-chess
+pnpm build
+pnpm capture:snapshots
 ```
 
-### Environment-Aware Code
-Suppress console output in tests:
+Chess now has a lightweight embed-layout gate for the opening and midgame sidebar states that matter most to the demo.
 
-```typescript
-if (process.env.NODE_ENV !== 'test') {
-  console.error('Error message')
-}
+### Vocab Builder
+
+```bash
+cd repos/chatbridge-plugin-vocab-builder
+pnpm build
+pnpm capture:snapshots
 ```
 
-## Test Coverage Goals
+Vocab Builder now has a lightweight embed-layout gate for study, review, and deck-complete states so the definition-first workspace does not regress.
 
-### High Priority (Core Functionality)
-- [x] AI provider adapters - Basic streaming and error handling
-- [x] Message processing core logic
-- [ ] Data storage layer (BaseStorage)
-- [ ] Session management
-- [ ] Settings management
+### Math Defender
 
-### Medium Priority (Features)
-- [x] Content rendering (LaTeX, Markdown basics)
-- [x] Provider configuration
-- [ ] File processing and uploads
-- [ ] Knowledge base integration
-- [ ] MCP server communication
+```bash
+cd repos/chatbridge-plugin-math-defender
+pnpm build
+pnpm capture:snapshots
+```
 
-### Low Priority (Extensions)
-- [ ] UI component testing
-- [ ] Electron main process testing
-- [ ] Platform-specific features
-- [ ] Performance benchmarks
+Math Defender has the strictest current visual gate because it is the most layout-sensitive app in the embedded workspace.
 
-## Implementation Guidelines
+## Current Verification Layers
 
-### 1. Test Structure
-- Place test files alongside source files with `.test.ts` extension
-- Use descriptive test names that explain the expected behavior
-- Group related tests using `describe` blocks
+### 1. Reviewed snapshot rebuild
 
-### 2. Mock Strategy
-- Use real fetch with mock servers for API testing
-- Avoid mocking internal modules unless necessary
-- Create reusable test fixtures for common data
+The platform build runs:
 
-### 3. Async Testing
-- Always await async operations
-- Use proper cleanup in afterEach hooks
-- Handle streaming responses correctly
+```bash
+pnpm run sync:reviewed-apps
+```
 
-### 4. Type Safety
-- Never use `any` type in tests
-- Ensure all mocks match actual type signatures
-- Use type assertions sparingly and correctly
+That rebuilds the sibling app repos and refreshes:
 
-## Migration from Jest
+- `public/reviewed-apps/chess`
+- `public/reviewed-apps/vocab-builder`
+- `public/reviewed-apps/math-defender`
 
-The project has been successfully migrated from Jest to Vitest for better ESM support and modern tooling:
+This catches broken app builds before a platform web build can finish.
 
-1. **Key Changes**
-   - Replaced Jest configuration with Vitest config
-   - Updated test scripts in package.json
-   - Fixed import issues with `@ai-sdk/provider-utils/test`
-   - Updated test expectations for new data structures
+### 2. Runtime manifest verification
 
-2. **Benefits**
-   - Native ESM support
-   - Faster test execution
-   - Better TypeScript integration
-   - Interactive UI for test debugging
+Before a reviewed remote app is embedded, the platform fetches the app's colocated `manifest.json` and verifies:
 
-## Next Steps
+- identity
+- version
+- runtime
+- auth providers
+- allowed capabilities
+- normalized tool schemas
+- approved runtime origin
 
-1. **Immediate Actions**
-   - Add tests for data storage layer
-   - Test session lifecycle management
-   - Verify settings persistence
+This is one of the most important trust-and-safety checks in the system.
 
-2. **Short-term Goals**
-   - Achieve 70% code coverage for core modules
-   - Add integration tests for critical user flows
-   - Set up automated test runs in CI/CD
+### 3. App-session and capability enforcement
 
-3. **Long-term Vision**
-   - Comprehensive E2E testing with Playwright
-   - Performance regression testing
-   - Cross-platform compatibility testing
+Provider-backed routes require:
 
-## Resources
+- a valid ChatBridge session
+- an approved app session
+- a short-lived signed app-session token
+- manifest allowlist checks for provider and capability usage
 
-- [Vitest Documentation](https://vitest.dev/)
-- [AI SDK Testing Guide](https://sdk.vercel.ai/docs/testing)
-- [Testing Library](https://testing-library.com/)
+### 4. Visual regression gate for Math Defender
+
+Math Defender captures deterministic embed-viewport screenshots for:
+
+- `menu`
+- `active`
+- `critical`
+- `game-over`
+
+The snapshot script fails if the game HUD, overlays, utility strip, or playfield crowd or overlap one another.
+
+## Required Final Submission Smoke Tests
+
+These are the must-pass manual flows before recording or submitting:
+
+1. **Platform shell**
+- open the home page
+- verify the conversation list works
+- verify deleting the final conversation returns to home
+
+2. **Apps catalog**
+- open `Apps`
+- verify Calculator, Chess, Vocab Builder, and Math Defender are visible
+
+3. **Calculator**
+- launch from the Apps page
+- do one calculation
+- close cleanly back to chat
+
+4. **Chess**
+- launch from chat
+- start a game
+- make at least one move
+- ask the chatbot what to do next
+- verify move history and board state are reflected in chat follow-up
+
+5. **Vocab Builder**
+- launch from chat
+- study one or two terms
+- verify the app stays open when a deck completes
+- verify `I'm done studying` is the explicit exit back to chat
+- create a Google-backed reminder if Google access is ready
+
+6. **Math Defender**
+- launch from chat
+- start a run
+- answer right and wrong at least once
+- verify wall damage changes visibly
+- verify the reminder utility appears as a support action, not as gameplay UI
+
+7. **Account and Saved Logins**
+- verify ChatBridge account sign-in is explicit
+- verify Google access can be refreshed in `Saved Logins`
+- verify third-party apps do not own OAuth themselves
+
+8. **Registration and review**
+- verify the public intake API exists
+- verify reviewer-only read/review/publish/disable endpoints exist
+- verify only published reviewed apps enter the runtime catalog
+
+## What Counts as a Pass
+
+For the final submission, a flow passes only if:
+
+- the app opens from the approved catalog
+- the workspace does not show a blank or stuck iframe
+- the user can complete the primary task
+- the app can return cleanly to chat
+- any Google-backed reminder path either works or fails with a clear platform-owned recovery message
+
+## Current Gaps
+
+The verification story is good enough for the final submission, but it is important to be honest about the remaining gaps:
+
+- Math Defender still has the strictest and most detailed layout gate; Chess and Vocab use lighter deterministic embed screenshot checks rather than the same depth of HUD/playfield assertions
+- there is no single CI job yet that runs the full cross-repo web build plus browser smoke flows
+- there is no real load-test harness yet for the `10,000` simultaneous-request scenario raised in grader feedback
+
+## Next Improvements After Submission
+
+- deepen the Chess and Vocab layout gates to include more edge states and interaction coverage
+- add a lightweight browser smoke suite for the core chat -> app -> completion loops
+- add a simple concurrency test for app-session token issuance and Google capability endpoints
+- separate the largest frontend chunks so cold-start performance improves under load

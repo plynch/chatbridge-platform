@@ -19,7 +19,6 @@ import { useIsSmallScreen } from '@/hooks/useScreenChange'
 import { resetLocalChatbridgeData } from '@/lib/resetLocalChatbridgeData'
 import { router } from '@/router'
 import { createSession as createSessionStore } from '@/stores/chatStore'
-import { initializeShellAuth, useShellAuthStore } from '@/stores/shellAuthStore'
 import { submitNewUserMessage, switchCurrentSession } from '@/stores/sessionActions'
 import { constructUserMessage, initEmptyChatSession } from '@/stores/sessionHelpers'
 import { useUIStore } from '@/stores/uiStore'
@@ -55,13 +54,6 @@ function Index() {
   })
   const [isResetting, setIsResetting] = useState(false)
   const approvedAppCatalog = useApprovedAppCatalog()
-  const shellStatus = useShellAuthStore((state) => state.status)
-  const shellUser = useShellAuthStore((state) => state.user)
-  const signInWithGoogle = useShellAuthStore((state) => state.signInWithGoogle)
-
-  useEffect(() => {
-    void initializeShellAuth()
-  }, [])
 
   useEffect(() => {
     if (search.reset !== '1') {
@@ -267,22 +259,6 @@ function Index() {
 
   const homeUtilityNav = (
     <Flex gap={isSmallScreen ? 'sm' : 'md'} align="center" justify="center" wrap="wrap">
-      {shellStatus === 'signed-in' ? (
-        <Button variant="light" radius="xl" size={isSmallScreen ? 'md' : 'lg'} fw={600} onClick={() => navigate({ to: '/settings' })}>
-          {shellUser?.displayName || shellUser?.email || 'ChatBridge account'}
-        </Button>
-      ) : (
-        <Button
-          variant="light"
-          radius="xl"
-          size={isSmallScreen ? 'md' : 'lg'}
-          fw={600}
-          onClick={() => void signInWithGoogle()}
-          loading={shellStatus === 'signing-in' || shellStatus === 'loading'}
-        >
-          Sign in
-        </Button>
-      )}
       <Button
         variant="subtle"
         radius="xl"
@@ -299,16 +275,7 @@ function Index() {
         fw={600}
         onClick={() => navigate({ to: '/settings' })}
       >
-        Saved Logins
-      </Button>
-      <Button
-        variant="subtle"
-        radius="xl"
-        size={isSmallScreen ? 'md' : 'lg'}
-        fw={600}
-        onClick={() => navigate({ to: '/about' })}
-      >
-        About
+        Settings
       </Button>
     </Flex>
   )

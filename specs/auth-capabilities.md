@@ -57,14 +57,19 @@ Output should include:
 
 ## Provider Model
 
-The user-facing platform concept is **saved provider logins**, not a special ChatBridge account.
+The user-facing model now has two layers:
+
+- **ChatBridge account** = who is signed into the platform
+- **Saved Logins** = which provider-backed capabilities approved apps may use
+
+Google is currently the first sign-in provider for the ChatBridge account, and that same Google relationship can also satisfy approved Calendar capability requests. That does **not** mean Google is the permanent identity model for ChatBridge.
 
 Current provider cards:
 
 - Google
 - Microsoft (planned placeholder for future school integrations)
 
-The platform can grow its provider list without changing the plugin bridge shape.
+The platform can grow its provider list without changing the plugin bridge shape or collapsing provider-backed capability state into the platform identity model.
 
 ## Session Behavior
 

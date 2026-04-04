@@ -137,8 +137,6 @@ function Root() {
   const language = useLanguage()
   const initialized = useRef(false)
 
-  const setOpenAboutDialog = useUIStore((s) => s.setOpenAboutDialog)
-
   useEffect(() => {
     if (initialized.current) {
       return
@@ -177,16 +175,8 @@ function Root() {
         router.navigate({ to: '/guide', replace: true })
         return
       }
-
-      // 是否需要弹出关于窗口（更新后首次启动）
-      // 目前仅在桌面版本更新后首次启动、且网络环境为"外网"的情况下才自动弹窗
-      const shouldShowAboutDialogWhenStartUp = await platform.shouldShowAboutDialogWhenStartUp()
-      if (shouldShowAboutDialogWhenStartUp && platform.type === 'desktop') {
-        setOpenAboutDialog(true)
-        return
-      }
     })()
-  }, [setOpenAboutDialog, location.pathname, isExceeded, versionLoaded])
+  }, [location.pathname, isExceeded, versionLoaded])
 
   const showSidebar = useUIStore((s) => s.showSidebar)
   const sidebarWidth = useSidebarWidth()

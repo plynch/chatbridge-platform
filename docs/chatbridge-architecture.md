@@ -43,6 +43,7 @@ Registration is now split into two stages:
 - human approval before the app reaches the approved catalog
 
 Reviewer actions are admin-gated. Public registration is intake-only, but reviewers can now approve, reject, and publish a reviewed snapshot through the platform workflow.
+Published apps can also be disabled through the same admin-gated workflow if a reviewed app needs to be revoked quickly.
 
 Development uses separate app repos and local or staging app servers. Production serves approved reviewed snapshots from the platform under `public/reviewed-apps/...`.
 
@@ -102,6 +103,31 @@ This keeps privileged access in the platform boundary instead of spreading it ac
 - review: candidate builds can still be tested as separate deployments
 - production: approved builds are copied into the platform and served as reviewed snapshots
 
-The platform build now syncs those reviewed snapshots automatically before `build:web`, so production releases do not depend on a separate manual copy step.
+The default `build:web` path now uses the committed reviewed snapshots already checked into the platform repo. If we intentionally want to refresh those snapshots from local sibling plugin repos, we use `build:web:rebuild` instead of the release-safe default.
 
 This is the child-safety boundary that prevents the production host from loading mutable third-party app code directly.
+
+## Scalability and Bottlenecks
+
+ChatBridge is currently shaped for the final demo and a small pilot, not for `10,000` simultaneous chat generations. The important distinction is that time spent inside Chess, Vocab Builder, and Math Defender is mostly client-side. The hardest scaling case is not “10,000 students have an app open.” It is “10,000 requests hit the host chat and capability endpoints at the same time.”
+
+Likely bottlenecks:
+
+- host chat inference and outbound model-stream concurrency
+- `/api/chatbridge/app-session-token` issuance during app launches
+- provider-backed status and reminder routes for Google-backed apps
+- large reviewed frontend bundles on cold loads, especially game assets
+
+Lower-risk paths:
+
+- reviewed app snapshots are static files and can be cached aggressively behind a CDN
+- registration review storage is not on the hot student traffic path
+- manifest verification at app launch is a lightweight fetch against reviewed static assets, not a heavy server-side review step
+
+Next scaling steps:
+
+- isolate host chat generation behind horizontally scalable stateless workers
+- cache the approved catalog and other read-mostly platform metadata aggressively
+- rate-limit and observe provider-backed capability routes separately from the main chat path
+- keep provider/session state in shared durable storage instead of instance-local memory
+- continue reducing the heaviest client bundles so app launch remains fast under load

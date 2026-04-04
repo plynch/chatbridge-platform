@@ -2,9 +2,9 @@
 
 This repository is the **platform shell** for ChatBridge, a K-12-focused AI chat product with an embedded app system.
 
-This README is intentionally written for the **Gauntlet Early Submission** milestone, not for the inherited Chatbox project.
+This README is intentionally written for the **Gauntlet final submission** and focuses on ChatBridge rather than the inherited Chatbox project.
 
-## Early Submission Status
+## Final Submission Status
 
 ChatBridge currently demonstrates:
 
@@ -86,6 +86,7 @@ That means safety does not depend on iframes alone. It depends on:
 - provider allowlists
 - capability allowlists
 - platform-owned auth
+- durable audit records for privileged capability and reviewer actions
 - versioned reviewed app promotion
 
 ## Current App Types
@@ -111,7 +112,7 @@ Start here:
 
 This repo's authoritative ChatBridge docs are the files above.
 
-For the early submission, the full submission bundle also includes:
+For the final submission, the full submission bundle also includes:
 
 - [Plugin system design](./submission/PLUGIN_SYSTEM_DESIGN.md)
 - [Demo script](./submission/DEMO_SCRIPT.md)
@@ -147,9 +148,19 @@ External apps are maintained in separate repos:
 
 This platform repo contains the **reviewed production snapshots** that are actually served in production.
 
-## Honest MVP Boundary
+## Scalability Note
 
-For early submission, the plugin system is real, but it is still **approval-based**, not a self-publishing third-party ecosystem.
+The current system is strong for the final demo and a small pilot. If ChatBridge had to handle `10,000` simultaneous requests, the likely bottlenecks would be:
+
+- host chat inference and outbound model streaming
+- app-session and provider-backed capability routes
+- cold-start performance for the heaviest reviewed app bundles
+
+The reviewed app snapshots themselves are static assets and are much easier to scale behind CDN caching than the chat and capability hot paths.
+
+## Honest Platform Boundary
+
+For the final submission, the plugin system is real, but it is still **approval-based**, not a self-publishing third-party ecosystem.
 
 That is a deliberate choice for a K-12 product:
 
@@ -159,15 +170,21 @@ That is a deliberate choice for a K-12 product:
 
 ## Local Build
 
-From the workspace root, the most reliable platform build command is:
+From the workspace root, the safest platform build command is:
 
 ```bash
 ./scripts/with-node22.sh bash -lc 'corepack enable >/dev/null 2>&1 && cd repos/chatbridge-platform && pnpm run build:web'
 ```
 
+If you intentionally want to rebuild reviewed snapshots from local sibling plugin repos before bundling the platform, use:
+
+```bash
+./scripts/with-node22.sh bash -lc 'corepack enable >/dev/null 2>&1 && cd repos/chatbridge-platform && pnpm run build:web:rebuild'
+```
+
 ## Submission Note
 
-If you are reviewing this repo for early submission, the most important files are:
+If you are reviewing this repo for the final submission, the most important files are:
 
 - this README
 - [docs/chatbridge-architecture.md](./docs/chatbridge-architecture.md)

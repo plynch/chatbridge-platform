@@ -65,7 +65,7 @@ Expected local URLs:
 3. Verify the app opens in the workspace.
 4. Verify the app can send state updates and completion back to chat.
 5. Open `Settings -> Account` and sign in to ChatBridge.
-6. In `Settings -> Saved Logins`, connect Google for app capabilities.
+6. In `Settings -> Saved Logins`, verify Google Calendar access is ready or refresh Google access for reminder-capable apps.
 7. In Vocab Builder or Math Defender, create a Google Calendar reminder through the platform.
 
 ## Deployment notes
@@ -78,6 +78,7 @@ Expected local URLs:
   - `GET /api/chatbridge/registrations/:id`
   - `POST /api/chatbridge/registrations/:id/review`
   - `POST /api/chatbridge/registrations/:id/publish`
+  - `POST /api/chatbridge/registrations/:id/disable`
   - `Authorization: Bearer <CHATBRIDGE_ADMIN_TOKEN>`
 - Seed app manifests still live in:
   - `src/shared/chatbridge/approvedCatalogSnapshots.json`
@@ -97,7 +98,13 @@ Expected local URLs:
 - Production app snapshots are embedded only from exact approved origins, not from a broad host allowlist.
 - The platform verifies an app manifest against its approved snapshot before embedding it and serves app iframes without `allow-same-origin`.
 
-`pnpm build:web` now refreshes reviewed production snapshots automatically before the platform bundle is built.
+`pnpm build:web` now uses the committed reviewed production snapshots already checked into the platform repo.
+
+If you intentionally want to rebuild reviewed snapshots from local sibling plugin repos before bundling the platform:
+
+```bash
+pnpm build:web:rebuild
+```
 
 To refresh reviewed production snapshots manually after changing an external app:
 

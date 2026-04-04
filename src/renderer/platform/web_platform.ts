@@ -135,10 +135,6 @@ export default class WebPlatform extends IndexedDBStorage implements Platform {
     window.gtag('event', name, params)
   }
 
-  public async shouldShowAboutDialogWhenStartUp(): Promise<boolean> {
-    return false
-  }
-
   public async appLog(level: string, message: string): Promise<void> {
     webLogger.log(level, message)
   }

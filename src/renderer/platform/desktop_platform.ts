@@ -184,12 +184,6 @@ export default class DesktopPlatform implements Platform {
     this.ipc.invoke('analysticTrackingEvent', dataJson)
   }
 
-  public async shouldShowAboutDialogWhenStartUp(): Promise<boolean> {
-    return cache('ipc:shouldShowAboutDialogWhenStartUp', () => this.ipc.invoke('shouldShowAboutDialogWhenStartUp'), {
-      ttl: 30 * 1000,
-    })
-  }
-
   public async appLog(level: string, message: string) {
     return this.ipc.invoke('appLog', JSON.stringify({ level, message }))
   }

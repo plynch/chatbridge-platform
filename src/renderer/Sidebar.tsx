@@ -4,7 +4,6 @@ import {
   IconCirclePlus,
   IconCode,
   IconLayoutGrid,
-  IconInfoCircle,
   IconLayoutSidebarLeftCollapse,
   IconSettingsFilled,
 } from '@tabler/icons-react'
@@ -20,7 +19,6 @@ import TaskSessionList from './components/session/TaskSessionList'
 import { FORCE_ENABLE_DEV_PAGES } from './dev/devToolsConfig'
 import useNeedRoomForMacWinControls from './hooks/useNeedRoomForWinControls'
 import { useIsSmallScreen, useSidebarWidth } from './hooks/useScreenChange'
-import useVersion from './hooks/useVersion'
 import { navigateToSettings } from './modals/Settings'
 import { trackingEvent } from './packages/event'
 import platform from './platform'
@@ -34,7 +32,6 @@ import { CHATBOX_BUILD_PLATFORM } from './variables'
 
 export default function Sidebar() {
   const { t } = useTranslation()
-  const versionHook = useVersion()
   const language = useLanguage()
   const navigate = useNavigate()
   const routerState = useRouterState()
@@ -257,19 +254,6 @@ export default function Sidebar() {
               >
                 <ScalableIcon icon={IconSettingsFilled} size={20} />
               </ActionIcon>
-
-              {/* <Text
-                c="chatbox-tertiary"
-                size="sm"
-                ml="auto"
-                className="cursor-pointer"
-                onClick={() => {
-                  navigate({ to: '/about' })
-                  setShowSidebar(false)
-                }}
-              >
-                {`${t('About')} ${/\d/.test(versionHook.version) ? `(${versionHook.version})` : ''}`}
-              </Text> */}
             </Flex>
           ) : (
             <>
@@ -345,22 +329,6 @@ export default function Sidebar() {
                   p="xs"
                 />
               )}
-              <NavLink
-                c="chatbox-tertiary"
-                className="rounded"
-                label={
-                  <Flex align="center" gap={6}>
-                    <span>{t('About')}</span>
-                    {CHATBOX_BUILD_PLATFORM === 'android' && versionHook.needCheckUpdate && (
-                      <Box w={8} h={8} miw={8} bg="chatbox-brand" style={{ borderRadius: '50%' }} />
-                    )}
-                  </Flex>
-                }
-                leftSection={<ScalableIcon icon={IconInfoCircle} size={20} />}
-                onClick={() => navigate({ to: '/about' })}
-                variant="light"
-                p="xs"
-              />
             </>
           )}
         </Stack>

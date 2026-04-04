@@ -33,7 +33,7 @@ Say:
 Show:
 
 - home screen
-- top nav with `Apps`, `Saved Logins`, `About`
+- top nav with `Apps` and `Settings`
 - visible ChatBridge opener message
 
 ### 0:25 - 0:55 Plugin system overview
@@ -177,6 +177,12 @@ If time is tight, do:
 Say:
 
 > This is an approval-based plugin system for free learning tools, not a self-publishing app ecosystem yet. That was a deliberate safety choice for an early K-12 platform MVP.
+
+## If Asked About Scale
+
+Say:
+
+> The plugins themselves are mostly client-side, so the first scaling bottleneck is not students having apps open. The first bottleneck is host chat inference and outbound model throughput. After that, the next hot routes are app-session token issuance and Google-backed capability endpoints. Reviewed app snapshots are static and CDN-friendly, so they are much easier to scale than the host chat path.
 
 ## Must-Hit Requirements
 

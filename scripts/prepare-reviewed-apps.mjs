@@ -130,7 +130,7 @@ if (syncMode === 'committed') {
     for (const entry of dirtyRepos) {
       console.warn(`- ${entry.app.id}: ${entry.status}`)
     }
-    console.warn('[chatbridge] Use CHATBRIDGE_REVIEWED_APPS_MODE=committed (or pnpm build:web:release) for a clean release build.\n')
+    console.warn('[chatbridge] Use CHATBRIDGE_REVIEWED_APPS_MODE=committed (or pnpm build:web) for a clean release build.\n')
   }
 
   for (const app of apps) {

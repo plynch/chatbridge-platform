@@ -1,5 +1,5 @@
-productName: Chatbox
-appId: xyz.chatboxapp.app
+productName: ChatBridge
+appId: com.chatbridge.platform
 asar: true
 asarUnpack:
   - "**\\*.{node,dll}"

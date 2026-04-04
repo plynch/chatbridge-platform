@@ -1,8 +1,12 @@
 # IMPLEMENTATION_PLAN
 
-## Goal
+## Purpose
 
-Ship a credible early submission in one day if possible, with one host platform and three independent app repos that all use the same integration contract.
+Capture the implementation sequence that got ChatBridge from a forked platform shell to the final submission, while preserving the scope decisions that mattered under time pressure.
+
+## Final Submission Note
+
+This file is included as a build artifact. The milestones below describe the execution order we used while shipping ChatBridge, not the remaining backlog.
 
 ## Ralph-Inspired Approach
 
@@ -17,7 +21,7 @@ We are not setting up a fully autonomous loop first. We are using the parts of R
 
 ## Repo Topology
 
-This repo is the planning workspace only.
+This repo is the planning and orchestration workspace.
 
 Target local layout:
 
@@ -91,14 +95,14 @@ Definition of done:
 - Treat Vocab Builder as its own small product, not just plugin two
 - Build the standalone study loop first
 - Add app-owned progress state
-- Add platform-mediated Google auth as part of the core implementation
+- Add platform-mediated Google-backed capability access as part of the core implementation
 - Add reminder creation through a platform capability
 
 Definition of done:
 
 - user can start a vocab session from chat
 - progress is tracked inside the app
-- user can connect Google
+- user can refresh Google access through the platform
 - app can request reminder creation through the platform
 - chat can discuss progress and results
 

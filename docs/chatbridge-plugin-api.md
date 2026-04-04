@@ -80,6 +80,7 @@ Admin review endpoints:
 - `GET /api/chatbridge/registrations/:id`
 - `POST /api/chatbridge/registrations/:id/review`
 - `POST /api/chatbridge/registrations/:id/publish`
+- `POST /api/chatbridge/registrations/:id/disable`
 
 Registration is self-serve at intake time, but approval is still required before an app enters the approved catalog or becomes discoverable to the model. Read and mutation endpoints are admin-only and are intended for reviewer use, not public cross-origin access.
 
@@ -221,6 +222,10 @@ Records an approval or rejection decision, along with reviewer metadata and note
 ### `POST /api/chatbridge/registrations/:id/publish`
 
 Publishes an approved app into the runtime catalog by binding it to a reviewed snapshot under `/reviewed-apps/...`.
+
+### `POST /api/chatbridge/registrations/:id/disable`
+
+Disables a previously published app so it no longer appears in the runtime catalog. This is the platform kill switch for reviewed third-party apps.
 
 ### `POST /api/chatbridge/app-session-token`
 
