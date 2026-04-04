@@ -198,13 +198,13 @@ export default class MenuBuilder {
         {
           label: 'Learn More',
           click() {
-            shell.openExternal('https://chatboxai.app')
+            shell.openExternal('https://chatbridge-platform-web-production.up.railway.app')
           },
         },
         {
           label: 'Github Repo',
           click() {
-            shell.openExternal('https://github.com/chatboxai/chatbox')
+            shell.openExternal('https://github.com/plynch/chatbridge-platform')
           },
         },
         // {
@@ -216,7 +216,7 @@ export default class MenuBuilder {
         {
           label: 'Search Issues',
           click() {
-            shell.openExternal('https://github.com/chatboxai/chatbox/issues?q=is%3Aissue')
+            shell.openExternal('https://github.com/plynch/chatbridge-platform/issues?q=is%3Aissue')
           },
         },
       ],
@@ -289,13 +289,13 @@ export default class MenuBuilder {
           {
             label: 'Learn More',
             click() {
-              shell.openExternal('https://chatboxai.app')
+              shell.openExternal('https://chatbridge-platform-web-production.up.railway.app')
             },
           },
           {
             label: 'Github Repo',
             click() {
-              shell.openExternal('https://github.com/chatboxai/chatbox')
+              shell.openExternal('https://github.com/plynch/chatbridge-platform')
             },
           },
           // {
@@ -307,7 +307,7 @@ export default class MenuBuilder {
           {
             label: 'Search Issues',
             click() {
-              shell.openExternal('https://github.com/chatboxai/chatbox/issues?q=is%3Aissue')
+              shell.openExternal('https://github.com/plynch/chatbridge-platform/issues?q=is%3Aissue')
             },
           },
         ],
