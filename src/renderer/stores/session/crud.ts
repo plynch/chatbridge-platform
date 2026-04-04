@@ -171,6 +171,7 @@ export async function switchToNext(reversed?: boolean) {
  */
 async function clearSessionList(keepNum: number) {
   const sessionMetaList = await chatStore.listSessionsMeta()
+  const remaining = sessionMetaList?.slice(0, keepNum) || []
   const deleted = sessionMetaList?.slice(keepNum)
   if (!deleted?.length) {
     return
@@ -184,6 +185,21 @@ async function clearSessionList(keepNum: number) {
     }
     return sessions.filter((s) => !deleted?.some((d) => d.id === s.id))
   })
+
+  const store = getDefaultStore()
+  const currentSessionId = store.get(atoms.currentSessionIdAtom)
+  const deletedCurrentSession = currentSessionId ? deleted.some((session) => session.id === currentSessionId) : false
+
+  if (remaining.length === 0) {
+    store.set(atoms.currentSessionIdAtom, null)
+    router.navigate({ to: '/', replace: true })
+    scrollActions.clearAutoScroll()
+    return
+  }
+
+  if (deletedCurrentSession) {
+    switchCurrentSession(remaining[0].id)
+  }
 }
 
 /**

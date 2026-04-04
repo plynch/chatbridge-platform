@@ -1,7 +1,7 @@
 import NiceModal, { useModal } from '@ebay/nice-modal-react'
-import { Button, Input } from '@mantine/core'
-import { type ChangeEvent, useEffect, useState } from 'react'
-import { Trans, useTranslation } from 'react-i18next'
+import { Button, Text } from '@mantine/core'
+import { useEffect } from 'react'
+import { useTranslation } from 'react-i18next'
 import { AdaptiveModal } from '@/components/common/AdaptiveModal'
 import { trackingEvent } from '@/packages/event'
 import { clearConversationList } from '@/stores/sessionActions'
@@ -9,20 +9,13 @@ import { clearConversationList } from '@/stores/sessionActions'
 const ClearSessionList = NiceModal.create(() => {
   const modal = useModal()
   const { t } = useTranslation()
-  const [value, setValue] = useState(100)
-  const handleInput = (event: ChangeEvent<HTMLInputElement>) => {
-    const int = parseInt(event.target.value || '0')
-    if (int >= 0) {
-      setValue(int)
-    }
-  }
 
   useEffect(() => {
     trackingEvent('clear_conversation_list_window', { event_category: 'screen_view' })
   }, [])
 
   const clean = () => {
-    clearConversationList(value)
+    void clearConversationList(0)
     trackingEvent('clear_conversation_list', { event_category: 'user' })
     handleClose()
   }
@@ -40,30 +33,16 @@ const ClearSessionList = NiceModal.create(() => {
         modal.hide()
       }}
       centered
-      title={t('Clear Conversation List')}
+      title={t('Delete All Conversations')}
     >
-      <div>
-        <Trans
-          i18nKey="Keep only the Top <input /> Conversations in List and Permanently Delete the Rest"
-          values={{ n: value }}
-          components={{
-            input: (
-              <Input
-                key={'0'}
-                value={value}
-                onChange={handleInput}
-                className="inline-block w-[4em]"
-                classNames={{ input: '!border-0 !border-b !rounded-none !bg-transparent !text-center' }}
-              />
-            ),
-          }}
-        />
-      </div>
+      <Text>{t('Are you sure?')}</Text>
 
       <AdaptiveModal.Actions>
-        <AdaptiveModal.CloseButton onClick={handleClose} />
+        <AdaptiveModal.CloseButton onClick={handleClose} autoFocus>
+          {t('Nevermind.')}
+        </AdaptiveModal.CloseButton>
         <Button onClick={clean} color="chatbox-error">
-          {t('clean it up')}
+          {t('Yes. Delete them.')}
         </Button>
       </AdaptiveModal.Actions>
     </AdaptiveModal>

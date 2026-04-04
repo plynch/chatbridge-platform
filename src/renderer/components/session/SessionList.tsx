@@ -88,7 +88,7 @@ export default function SessionList(props: Props) {
           </ActionIcon>
         </Tooltip>
 
-        <Tooltip label={t('Clear Conversation List')} openDelay={1000} withArrow>
+        <Tooltip label={t('Delete All Conversations')} openDelay={1000} withArrow>
           <ActionIcon
             variant="subtle"
             color="chatbox-tertiary"
