@@ -1,5 +1,5 @@
 import NiceModal from '@ebay/nice-modal-react'
-import { Badge, Box, Button, Flex, Paper, ScrollArea, Space, Stack, Text, Title } from '@mantine/core'
+import { Avatar, Badge, Box, Button, Flex, Paper, ScrollArea, Space, Stack, Text, Title } from '@mantine/core'
 import type { CopilotDetail, ImageSource, Session } from '@shared/types'
 import { IconBrandGoogle, IconChevronLeft, IconChevronRight, IconLogout2, IconMessageCircle2Filled, IconX } from '@tabler/icons-react'
 import { createFileRoute, useNavigate, useRouterState } from '@tanstack/react-router'
