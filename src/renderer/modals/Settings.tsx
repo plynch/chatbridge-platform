@@ -235,7 +235,6 @@ const routeTree = RootRoute.addChildren([
 
 const settingsModalHistory = createMemoryHistory()
 
-// memoryHistory.location.href = '/about'
 const modalRouter = createRouter({
   routeTree,
   history: settingsModalHistory,

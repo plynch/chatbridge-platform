@@ -89,6 +89,8 @@ Expected local URLs:
   - `CHATBRIDGE_REGISTRATION_DATABASE_AUTH_TOKEN`
 - Local file-backed registration storage is only intended for local development and requires:
   - `CHATBRIDGE_ALLOW_LOCAL_REGISTRATION_STORAGE=1`
+- If you want to expose the internal reviewer UI in a controlled demo environment, set:
+  - `CHATBRIDGE_ENABLE_INTERNAL_PLUGIN_REVIEW=true`
 - Production app builds are promoted into:
   - `public/reviewed-apps/`
 - The reviewed snapshot manifest is generated from the platform-approved catalog snapshot, not from a mutable app deployment.

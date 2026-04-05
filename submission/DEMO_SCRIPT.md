@@ -178,6 +178,17 @@ Say:
 
 > This is an approval-based plugin system for free learning tools, not a self-publishing app ecosystem yet. That was a deliberate safety choice for an early K-12 platform MVP.
 
+## If Asked To Prove Registration Review
+
+Say:
+
+> The reviewer workflow is intentionally hidden from the normal student-facing UI, but it is real and independently testable. We can prove it either through the admin API endpoints or by turning on the internal reviewer surface in a controlled demo environment.
+
+Then point to:
+
+- `submission/REGISTRATION_REVIEW_VERIFICATION.md`
+- `docs/chatbridge-plugin-api.md`
+
 ## If Asked About Scale
 
 Say:

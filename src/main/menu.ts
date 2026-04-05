@@ -58,11 +58,6 @@ export default class MenuBuilder {
     const subMenuAbout: DarwinMenuItemConstructorOptions = {
       label: 'ChatBridge',
       submenu: [
-        {
-          label: 'About ChatBridge',
-          selector: 'orderFrontStandardAboutPanel:',
-        },
-        { type: 'separator' },
         { label: 'Services', submenu: [] },
         { type: 'separator' },
         {

@@ -117,6 +117,7 @@ For the final submission, the full submission bundle also includes:
 - [Plugin system design](./submission/PLUGIN_SYSTEM_DESIGN.md)
 - [Demo script](./submission/DEMO_SCRIPT.md)
 - [AI cost analysis](./submission/AI_COST_ANALYSIS.md)
+- [Registration review verification](./submission/REGISTRATION_REVIEW_VERIFICATION.md)
 - [Implementation plan](./submission/IMPLEMENTATION_PLAN.md)
 - [Agent handoff / guardrails](./AGENTS.md)
 
@@ -167,6 +168,20 @@ That is a deliberate choice for a K-12 product:
 - self-serve registration intake exists
 - publication still requires approval
 - every production app update is treated as a new reviewed version
+
+## Reviewer Proof Path
+
+The review/publish workflow is intentionally not exposed in the normal student-facing product chrome.
+
+If you need to verify that workflow quickly for grading, use:
+
+- [Registration review verification](./submission/REGISTRATION_REVIEW_VERIFICATION.md)
+- [ChatBridge plugin API](./docs/chatbridge-plugin-api.md)
+
+Those documents show both:
+
+- the admin API proof path
+- the optional internal reviewer UI flag for a controlled demo environment
 
 ## Local Build
 
