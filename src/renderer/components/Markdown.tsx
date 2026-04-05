@@ -3,8 +3,10 @@ import { useTheme } from '@mui/material'
 import {
   createContext,
   type ElementType,
+  lazy,
   memo,
   type ReactNode,
+  Suspense,
   useCallback,
   useContext,
   useMemo,
@@ -61,10 +63,30 @@ import { deployHtmlToEdgeOne } from '../packages/edgeone'
 import * as toastActions from '../stores/toastActions'
 import IconDart from './icons/Dart'
 import IconJava from './icons/Java'
-import { MessageMermaid, SVGPreview } from './Mermaid'
 import { ScalableIcon } from './common/ScalableIcon'
 
 const CODE_BLOCK_COLLAPSE_LINE_THRESHOLD = 7
+
+const LazyMessageMermaid = lazy(async () => {
+  const module = await import('./Mermaid')
+  return { default: module.MessageMermaid }
+})
+
+const LazySVGPreview = lazy(async () => {
+  const module = await import('./Mermaid')
+  return { default: module.SVGPreview }
+})
+
+const MermaidPreviewFallback = memo(() => (
+  <Flex
+    align="center"
+    gap="xs"
+    className="my-2 inline-flex rounded-md border border-solid border-chatbox-border-primary bg-chatbox-background-secondary px-3 py-2"
+  >
+    <Loader size="sm" />
+    <Text size="sm">Loading preview…</Text>
+  </Flex>
+))
 
 function remarkAddCodeIndex() {
   // biome-ignore lint/suspicious/noExplicitAny: remark AST nodes lack a friendly type here
@@ -168,7 +190,11 @@ export const CodeRenderer = memo(
       return <InlineCode className={className}>{children}</InlineCode>
     }
     if (language === 'mermaid' && enableMermaidRendering) {
-      return <MessageMermaid source={String(children)} theme={theme.palette.mode} generating={generating} />
+      return (
+        <Suspense fallback={<MermaidPreviewFallback />}>
+          <LazyMessageMermaid source={String(children)} theme={theme.palette.mode} generating={generating} />
+        </Suspense>
+      )
     }
 
     return (
@@ -186,7 +212,9 @@ export const CodeRenderer = memo(
         (language === 'text' && String(children).startsWith('<svg')) ||
         (language === 'xml' && String(children).startsWith('<svg')) ||
         (language === 'html' && String(children).startsWith('<svg')) ? (
-          <SVGPreview xmlCode={String(children)} className="max-w-sm" generating={generating} />
+          <Suspense fallback={<MermaidPreviewFallback />}>
+            <LazySVGPreview xmlCode={String(children)} className="max-w-sm" generating={generating} />
+          </Suspense>
         ) : null}
       </>
     )

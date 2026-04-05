@@ -1,3 +1,5 @@
+import localforage, { type LocalForage } from 'localforage'
+
 // Cross-platform cache implementation that works in both renderer and main processes
 export interface CacheItem<T> {
   value: T
@@ -14,17 +16,25 @@ const memoryCache = new Map<string, CacheItem<unknown>>()
 class CrossPlatformStorage {
   private name: string
   private memoryFallback = new Map<string, string>()
+  private persistentStore: LocalForage | null = null
 
   constructor(name: string) {
     this.name = name
   }
 
+  private getPersistentStore() {
+    if (typeof window === 'undefined') {
+      return null
+    }
+
+    this.persistentStore ??= localforage.createInstance({ name: this.name })
+    return this.persistentStore
+  }
+
   async getItem(key: string): Promise<string | null> {
-    // In renderer process with localforage
-    if (typeof window !== 'undefined' && 'localforage' in window) {
+    const store = this.getPersistentStore()
+    if (store) {
       try {
-        const localforage = (await import('localforage')).default
-        const store = localforage.createInstance({ name: this.name })
         return await store.getItem<string>(key)
       } catch (error) {
         console.error('Error accessing localforage:', error)
@@ -37,11 +47,9 @@ class CrossPlatformStorage {
   }
 
   async setItem(key: string, value: string): Promise<void> {
-    // In renderer process with localforage
-    if (typeof window !== 'undefined' && 'localforage' in window) {
+    const store = this.getPersistentStore()
+    if (store) {
       try {
-        const localforage = (await import('localforage')).default
-        const store = localforage.createInstance({ name: this.name })
         await store.setItem(key, value)
         return
       } catch (error) {
@@ -56,11 +64,9 @@ class CrossPlatformStorage {
   }
 
   async removeItem(key: string): Promise<void> {
-    // In renderer process with localforage
-    if (typeof window !== 'undefined' && 'localforage' in window) {
+    const store = this.getPersistentStore()
+    if (store) {
       try {
-        const localforage = (await import('localforage')).default
-        const store = localforage.createInstance({ name: this.name })
         await store.removeItem(key)
         return
       } catch (error) {
