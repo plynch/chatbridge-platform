@@ -77,6 +77,24 @@ async function writeSnapshotManifest(app, targetDir, approvedCatalog) {
   await writeFile(path.join(targetDir, 'manifest.json'), `${JSON.stringify(reviewedSnapshotManifest, null, 2)}\n`)
 }
 
+async function validateReviewedSnapshot(app, targetDir) {
+  const indexPath = path.join(targetDir, 'index.html')
+  const html = await readFile(indexPath, 'utf8')
+  const expectedBase = `/reviewed-apps/${app.id}/`
+
+  const hasExpectedBase =
+    html.includes(`href="${expectedBase}`) ||
+    html.includes(`src="${expectedBase}`) ||
+    html.includes(`href='${expectedBase}`) ||
+    html.includes(`src='${expectedBase}`)
+
+  if (!hasExpectedBase) {
+    throw new Error(
+      `Reviewed snapshot for ${app.id} is not built for ${expectedBase}. Rebuild it with CHATBRIDGE_BASE_PATH=${expectedBase}.`
+    )
+  }
+}
+
 async function syncSnapshot(app, approvedCatalog) {
   const basePath = `/reviewed-apps/${app.id}/`
   const distDir = path.join(app.repoDir, 'dist')
@@ -89,6 +107,7 @@ async function syncSnapshot(app, approvedCatalog) {
   await rm(targetDir, { recursive: true, force: true })
   await mkdir(targetDir, { recursive: true })
   await cp(distDir, targetDir, { recursive: true })
+  await validateReviewedSnapshot(app, targetDir)
   await writeSnapshotManifest(app, targetDir, approvedCatalog)
 }
 
@@ -99,6 +118,7 @@ async function verifyCommittedSnapshot(app, approvedCatalog) {
     throw new Error(`Reviewed snapshot missing for ${app.id}: expected ${indexPath}`)
   }
 
+  await validateReviewedSnapshot(app, targetDir)
   await writeSnapshotManifest(app, targetDir, approvedCatalog)
   console.log(`==> Using committed reviewed snapshot for ${app.id}`)
 }

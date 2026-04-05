@@ -18,6 +18,7 @@ import { useIsSmallScreen } from '@/hooks/useScreenChange'
 import { resetLocalChatbridgeData } from '@/lib/resetLocalChatbridgeData'
 import { router } from '@/router'
 import { createSession as createSessionStore } from '@/stores/chatStore'
+import { useSessionList } from '@/stores/chatStore'
 import { switchCurrentSession } from '@/stores/session/crud'
 import { constructUserMessage, initEmptyChatSession } from '@/stores/sessionHelpers'
 import { submitNewUserMessage } from '@/stores/session/messages'
@@ -55,6 +56,8 @@ function Index() {
   const shellAuthInitialized = useShellAuthStore((state) => state.initialized)
   const signInWithGoogle = useShellAuthStore((state) => state.signInWithGoogle)
   const signOutFromShell = useShellAuthStore((state) => state.signOutFromShell)
+  const { sessionMetaList } = useSessionList()
+  const shellSignedIn = shellStatus === 'signed-in'
   const [session, setSession] = useState<Session>({
     id: 'new',
     ...initEmptyChatSession(),
@@ -85,6 +88,33 @@ function Index() {
       cancelled = true
     }
   }, [search.reset])
+
+  useEffect(() => {
+    if (!shellSignedIn || isResetting) {
+      return
+    }
+    if (search.reset || search.copilot || search.copilotId || search.settings) {
+      return
+    }
+    const mostRecentSessionId = sessionMetaList?.[0]?.id
+    if (!mostRecentSessionId) {
+      return
+    }
+    void navigate({
+      to: '/session/$sessionId',
+      params: { sessionId: mostRecentSessionId },
+      replace: true,
+    })
+  }, [
+    shellSignedIn,
+    isResetting,
+    search.reset,
+    search.copilot,
+    search.copilotId,
+    search.settings,
+    sessionMetaList,
+    navigate,
+  ])
 
   const selectedModel = useMemo(() => {
     if (session.settings?.provider && session.settings?.modelId) {
@@ -231,7 +261,6 @@ function Index() {
   }, [session])
 
   const shellDisplayName = shellUser?.displayName || shellUser?.email || 'ChatBridge account'
-  const shellSignedIn = shellStatus === 'signed-in'
 
   const homeUtilityNav = (
     <Flex gap={isSmallScreen ? 'sm' : 'md'} align="center" justify="center" wrap="wrap">
