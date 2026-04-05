@@ -11,26 +11,13 @@
   "allowedCapabilities": [
     "google-calendar.create-reminder"
   ],
-  "entryUrl": "http://localhost:3202",
-  "origin": "http://localhost:3202",
-  "allowedOrigins": [
-    "http://localhost:1212",
-    "https://chatbridge-platform-web-production.up.railway.app"
-  ],
-  "suggestedDockHeight": 420,
-  "presentation": {
-    "launchLabel": "Study Vocab",
-    "iconLabel": "VB",
-    "categoryLabel": "Study"
-  },
   "tools": [
     {
       "name": "vocab_builder_start_session",
       "description": "Open Vocab Builder immediately. The app will ask what to study inside the workspace.",
       "parameters": {
         "type": "object",
-        "properties": {},
-        "additionalProperties": false
+        "properties": {}
       }
     }
   ]
