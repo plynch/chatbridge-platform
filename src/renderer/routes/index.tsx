@@ -1,7 +1,7 @@
 import NiceModal from '@ebay/nice-modal-react'
-import { Avatar, Badge, Box, Button, Flex, Paper, ScrollArea, Space, Stack, Text, Title } from '@mantine/core'
+import { Badge, Box, Button, Flex, Paper, ScrollArea, Space, Stack, Text, Title } from '@mantine/core'
 import type { CopilotDetail, ImageSource, Session } from '@shared/types'
-import { IconBrandGoogle, IconChevronLeft, IconChevronRight, IconLogout2, IconMessageCircle2Filled, IconUserCircle, IconX } from '@tabler/icons-react'
+import { IconBrandGoogle, IconChevronLeft, IconChevronRight, IconLogout2, IconMessageCircle2Filled, IconX } from '@tabler/icons-react'
 import { createFileRoute, useNavigate, useRouterState } from '@tanstack/react-router'
 import { zodValidator } from '@tanstack/zod-adapter'
 import clsx from 'clsx'
@@ -53,7 +53,6 @@ function Index() {
   const shellUser = useShellAuthStore((state) => state.user)
   const shellAuthEnabled = useShellAuthStore((state) => state.enabled)
   const shellAuthInitialized = useShellAuthStore((state) => state.initialized)
-  const shellAuthError = useShellAuthStore((state) => state.error)
   const signInWithGoogle = useShellAuthStore((state) => state.signInWithGoogle)
   const signOutFromShell = useShellAuthStore((state) => state.signOutFromShell)
   const [session, setSession] = useState<Session>({
@@ -231,6 +230,9 @@ function Index() {
     return true
   }, [session])
 
+  const shellDisplayName = shellUser?.displayName || shellUser?.email || 'ChatBridge account'
+  const shellSignedIn = shellStatus === 'signed-in'
+
   const homeUtilityNav = (
     <Flex gap={isSmallScreen ? 'sm' : 'md'} align="center" justify="center" wrap="wrap">
       <Button
@@ -251,17 +253,36 @@ function Index() {
       >
         Settings
       </Button>
+      <Text c="chatbox-tertiary" size={isSmallScreen ? 'sm' : 'md'}>
+        {shellSignedIn ? shellDisplayName : 'Signed out'}
+      </Text>
+      <Text c="chatbox-border-primary" size={isSmallScreen ? 'sm' : 'md'}>
+        /
+      </Text>
+      {shellSignedIn ? (
+        <Button
+          variant="subtle"
+          radius="xl"
+          size={isSmallScreen ? 'compact-sm' : 'sm'}
+          leftSection={<ScalableIcon icon={IconLogout2} size={14} />}
+          onClick={() => void signOutFromShell({ redirectTo: '/' })}
+        >
+          Sign out
+        </Button>
+      ) : (
+        <Button
+          radius="xl"
+          size={isSmallScreen ? 'compact-sm' : 'sm'}
+          leftSection={<ScalableIcon icon={IconBrandGoogle} size={14} />}
+          loading={shellStatus === 'signing-in' || shellStatus === 'loading'}
+          onClick={() => void signInWithGoogle()}
+          disabled={!shellAuthEnabled && shellAuthInitialized}
+        >
+          Sign in
+        </Button>
+      )}
     </Flex>
   )
-
-  const shellDisplayName = shellUser?.displayName || shellUser?.email || 'ChatBridge account'
-  const shellIdentityDetail =
-    shellStatus === 'signed-in'
-      ? shellUser?.displayName && shellUser?.email
-        ? shellUser.email
-        : 'Signed in with Google'
-      : shellAuthError || 'Sign in with Google to use ChatBridge and Google-backed reminders.'
-  const shellSignedIn = shellStatus === 'signed-in'
 
   return (
     <Page title="">
@@ -270,71 +291,6 @@ function Index() {
           {homeUtilityNav}
         </Flex>
         <Stack align="center" justify="center" gap="lg" flex={1} px="md">
-          {!isResetting && (
-            <Paper
-              withBorder
-              radius="xl"
-              px={isSmallScreen ? 'md' : 'lg'}
-              py={isSmallScreen ? 'md' : 'md'}
-              maw={760}
-              w="100%"
-              shadow="sm"
-              style={{
-                background:
-                  'linear-gradient(180deg, color-mix(in srgb, var(--mantine-color-body) 96%, white 4%) 0%, var(--mantine-color-body) 100%)',
-              }}
-            >
-              <Flex align="center" justify="space-between" gap="md" wrap="wrap">
-                <Flex align="center" gap="sm" style={{ minWidth: 0, flex: 1 }}>
-                  <Avatar
-                    radius="xl"
-                    size={isSmallScreen ? 38 : 42}
-                    src={shellUser?.photoURL || undefined}
-                    color="blue"
-                    variant={shellUser?.photoURL ? 'filled' : 'light'}
-                  >
-                    {shellUser?.photoURL ? null : <ScalableIcon icon={IconUserCircle} size={isSmallScreen ? 18 : 20} />}
-                  </Avatar>
-                  <Stack gap={2} style={{ minWidth: 0 }}>
-                    <Flex align="center" gap="xs" wrap="wrap">
-                      <Text size="xs" fw={700} c="chatbox-tertiary" tt="uppercase">
-                        ChatBridge account
-                      </Text>
-                      <Badge radius="xl" variant="light" color={shellSignedIn ? 'green' : 'gray'}>
-                        {shellSignedIn ? 'Signed in' : 'Signed out'}
-                      </Badge>
-                    </Flex>
-                    <Text fw={700} size={isSmallScreen ? 'sm' : 'md'} truncate>
-                      {shellSignedIn ? shellDisplayName : 'Not signed in'}
-                    </Text>
-                    <Text size="sm" c={shellAuthError ? 'red' : 'chatbox-secondary'} lineClamp={2}>
-                      {shellIdentityDetail}
-                    </Text>
-                  </Stack>
-                </Flex>
-                {shellSignedIn ? (
-                  <Button
-                    variant="default"
-                    radius="xl"
-                    leftSection={<ScalableIcon icon={IconLogout2} size={16} />}
-                    onClick={() => void signOutFromShell({ redirectTo: '/' })}
-                  >
-                    Sign out
-                  </Button>
-                ) : (
-                  <Button
-                    radius="xl"
-                    leftSection={<ScalableIcon icon={IconBrandGoogle} size={16} />}
-                    loading={shellStatus === 'signing-in' || shellStatus === 'loading'}
-                    onClick={() => void signInWithGoogle()}
-                    disabled={!shellAuthEnabled && shellAuthInitialized}
-                  >
-                    Sign in with Google
-                  </Button>
-                )}
-              </Flex>
-            </Paper>
-          )}
           <Stack gap="sm" maw={760} align="center">
             <Badge radius="xl" variant="light" color="blue">
               Play and Learn
@@ -380,9 +336,6 @@ function Index() {
                 <Text c="chatbox-secondary" size={isSmallScreen ? 'sm' : 'md'} ta="center" maw={680}>
                   Ask ChatBridge for help, or browse the full app directory when you want to launch a tool.
                 </Text>
-                <Button variant="subtle" radius="xl" onClick={() => navigate({ to: '/apps' })}>
-                  Browse apps
-                </Button>
               </>
             )}
           </Stack>
