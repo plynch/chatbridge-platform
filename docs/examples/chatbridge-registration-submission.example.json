@@ -1,0 +1,7 @@
+{
+  "manifestUrl": "https://example.com/manifest.json",
+  "requestedEnvironment": "staging",
+  "submitterName": "Example Team",
+  "submitterEmail": "dev@example.com",
+  "notes": "Ready for review"
+}

@@ -1,0 +1,33 @@
+{
+  "id": "example-study-tool",
+  "name": "Example Study Tool",
+  "description": "Practice one concept at a time inside the ChatBridge workspace.",
+  "version": "0.1.0",
+  "runtime": "remote",
+  "authType": "external-authenticated",
+  "authProviders": ["google"],
+  "allowedCapabilities": ["google-calendar.create-reminder"],
+  "entryUrl": "https://example.com/app",
+  "origin": "https://example.com",
+  "allowedOrigins": [
+    "http://localhost:1212",
+    "https://chatbridge-platform-web-production.up.railway.app"
+  ],
+  "suggestedDockHeight": 480,
+  "presentation": {
+    "launchLabel": "Open Example Study Tool",
+    "iconLabel": "EX",
+    "categoryLabel": "Study"
+  },
+  "tools": [
+    {
+      "name": "example_study_tool_start_session",
+      "description": "Open the Example Study Tool and let the student continue inside the workspace.",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    }
+  ]
+}

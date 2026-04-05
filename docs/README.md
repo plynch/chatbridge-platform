@@ -5,6 +5,7 @@ These are the authoritative ChatBridge docs for the submission:
 - `chatbridge-local-setup.md`
 - `chatbridge-architecture.md`
 - `chatbridge-plugin-api.md`
+- `third-party-app-submission.md`
 
 These documents describe the current ChatBridge plugin system, auth model, and deployment shape.
 
@@ -17,3 +18,7 @@ Those inherited documents are **not** the source of truth for the ChatBridge sub
 For reviewer-facing final-submission proof of the plugin registration workflow, see:
 
 - `../submission/REGISTRATION_REVIEW_VERIFICATION.md`
+
+For third-party app builders and app-developer agents, start with:
+
+- `third-party-app-submission.md`

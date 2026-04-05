@@ -108,9 +108,14 @@ Start here:
 - [Docs index](./docs/README.md)
 - [ChatBridge architecture](./docs/chatbridge-architecture.md)
 - [ChatBridge plugin API](./docs/chatbridge-plugin-api.md)
+- [Third-party app submission guide](./docs/third-party-app-submission.md)
 - [Local setup](./docs/chatbridge-local-setup.md)
 
 This repo's authoritative ChatBridge docs are the files above.
+
+If you are building a third-party app for ChatBridge, the fastest onboarding doc is:
+
+- [Third-party app submission guide](./docs/third-party-app-submission.md)
 
 For the final submission, the full submission bundle also includes:
 
