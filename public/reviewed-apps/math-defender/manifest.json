@@ -11,26 +11,13 @@
   "allowedCapabilities": [
     "google-calendar.create-reminder"
   ],
-  "entryUrl": "http://localhost:3203",
-  "origin": "http://localhost:3203",
-  "allowedOrigins": [
-    "http://localhost:1212",
-    "https://chatbridge-platform-web-production.up.railway.app"
-  ],
-  "suggestedDockHeight": 560,
-  "presentation": {
-    "launchLabel": "Math Defender",
-    "iconLabel": "MD",
-    "categoryLabel": "Game"
-  },
   "tools": [
     {
       "name": "math_defender_start_run",
       "description": "Open Math Defender when the student wants a fast-paced math game. The game lets the student choose addition, subtraction, multiplication, or division inside the workspace.",
       "parameters": {
         "type": "object",
-        "properties": {},
-        "additionalProperties": false
+        "properties": {}
       }
     }
   ]
