@@ -25,7 +25,7 @@ type ShellAuthState = {
   error: string | null
   initialize: () => Promise<void>
   signInWithGoogle: () => Promise<void>
-  signOutFromShell: () => Promise<void>
+  signOutFromShell: (options?: { redirectTo?: string | null }) => Promise<void>
 }
 
 let initializePromise: Promise<void> | null = null
@@ -113,7 +113,7 @@ export const shellAuthStore = createStore<ShellAuthState>()((set, get) => ({
     authUrl.searchParams.set('returnTo', `${window.location.pathname}${window.location.search}`)
     window.location.assign(authUrl.toString())
   },
-  signOutFromShell: async () => {
+  signOutFromShell: async (options) => {
     await clearPlatformShellSession()
     set({
       enabled: true,
@@ -123,6 +123,14 @@ export const shellAuthStore = createStore<ShellAuthState>()((set, get) => ({
       provider: null,
       error: null,
     })
+
+    const redirectTo = options?.redirectTo ?? '/'
+    if (typeof window !== 'undefined' && redirectTo) {
+      const currentPath = `${window.location.pathname}${window.location.search}`
+      if (currentPath !== redirectTo) {
+        window.location.assign(redirectTo)
+      }
+    }
   },
 }))
 
