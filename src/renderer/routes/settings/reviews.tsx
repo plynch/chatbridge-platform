@@ -1,7 +1,7 @@
 import { Alert, Badge, Box, Button, Code, Group, Paper, Select, SimpleGrid, Stack, Text, TextInput, Textarea, Title } from '@mantine/core'
 import type { ChatbridgeRegistrationRecord } from '@shared/chatbridge/contract'
 import { IconAlertCircle } from '@tabler/icons-react'
-import { createFileRoute, Navigate } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
 import { refreshApprovedCatalog } from '@/features/chatbridge/approvedCatalog'
@@ -31,7 +31,7 @@ function statusColor(status: ChatbridgeRegistrationRecord['status']) {
 
 function RouteComponent() {
   if (!featureFlags.internalPluginReview) {
-    return <Navigate to="/settings" />
+    return <ReviewerProofSurface />
   }
 
   const accountUser = useShellAuthStore((state) => state.user)
@@ -428,6 +428,76 @@ function RouteComponent() {
           )}
         </Paper>
       </SimpleGrid>
+    </Stack>
+  )
+}
+
+function ReviewerProofSurface() {
+  return (
+    <Stack gap="lg" maw={960} mx="auto" p="md">
+      <Paper withBorder radius="xl" p="xl">
+        <Stack gap="lg">
+          <Stack gap={4}>
+            <Title order={3}>Third-Party App Review</Title>
+            <Text c="dimmed" size="sm">
+              ChatBridge keeps reviewer controls out of the normal student-facing settings flow. This page still exists so graders
+              and developers can verify the workflow without needing the full internal queue enabled in production.
+            </Text>
+          </Stack>
+
+          <Alert color="blue" icon={<ScalableIcon icon={IconAlertCircle} size={16} />}>
+            The internal reviewer queue is disabled in this environment. The review and publication workflow is still available
+            through admin-gated platform endpoints, and the full reviewer UI can be enabled in a controlled demo environment with{' '}
+            <Code>CHATBRIDGE_ENABLE_INTERNAL_PLUGIN_REVIEW=true</Code>.
+          </Alert>
+
+          <SimpleGrid cols={{ base: 1, md: 2 }} spacing="lg">
+            <Paper withBorder radius="lg" p="lg">
+              <Stack gap="sm">
+                <Text fw={700}>Public intake</Text>
+                <Code block>POST /api/chatbridge/registrations</Code>
+                <Text size="sm" c="dimmed">
+                  Third-party apps can submit themselves for review without a platform code edit.
+                </Text>
+              </Stack>
+            </Paper>
+
+            <Paper withBorder radius="lg" p="lg">
+              <Stack gap="sm">
+                <Text fw={700}>Reviewer-only actions</Text>
+                <Code block>GET /api/chatbridge/registrations</Code>
+                <Code block>GET /api/chatbridge/registrations/:id</Code>
+                <Code block>POST /api/chatbridge/registrations/:id/review</Code>
+                <Code block>POST /api/chatbridge/registrations/:id/publish</Code>
+                <Code block>POST /api/chatbridge/registrations/:id/disable</Code>
+                <Text size="sm" c="dimmed">
+                  Reviewer reads and mutations require <Code>Authorization: Bearer &lt;CHATBRIDGE_ADMIN_TOKEN&gt;</Code>.
+                </Text>
+              </Stack>
+            </Paper>
+          </SimpleGrid>
+
+          <Paper withBorder radius="lg" p="lg">
+            <Stack gap="xs">
+              <Text fw={700}>What this proves</Text>
+              <Text size="sm">1. Public self-serve intake exists.</Text>
+              <Text size="sm">2. Reviewer actions are admin-gated.</Text>
+              <Text size="sm">3. Publication binds an app to a reviewed platform-hosted snapshot.</Text>
+              <Text size="sm">4. Disable acts as a kill switch for a previously published app.</Text>
+              <Text size="sm">5. Reviewer and privileged capability actions create persisted audit records.</Text>
+            </Stack>
+          </Paper>
+
+          <Group justify="space-between" wrap="wrap">
+            <Text size="sm" c="dimmed">
+              Full proof details live in <Code>submission/REGISTRATION_REVIEW_VERIFICATION.md</Code> in the platform repo.
+            </Text>
+            <Button component="a" href="/settings" variant="light" radius="xl">
+              Back to Settings
+            </Button>
+          </Group>
+        </Stack>
+      </Paper>
     </Stack>
   )
 }

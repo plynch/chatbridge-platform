@@ -86,7 +86,7 @@ That means safety does not depend on iframes alone. It depends on:
 - provider allowlists
 - capability allowlists
 - platform-owned auth
-- persisted audit records for privileged capability and reviewer actions
+- persisted audit records for privileged capability and reviewer actions, stored in platform-controlled persistence
 - versioned reviewed app promotion
 
 ## Current App Types
