@@ -1,4 +1,4 @@
-import { Alert, Badge, Box, Button, Code, Group, Paper, Select, SimpleGrid, Stack, Text, TextInput, Textarea, Title } from '@mantine/core'
+import { Alert, Anchor, Badge, Box, Button, Code, Group, List, Paper, Select, SimpleGrid, Stack, Text, TextInput, Textarea, Title } from '@mantine/core'
 import type { ChatbridgeRegistrationRecord } from '@shared/chatbridge/contract'
 import { IconAlertCircle } from '@tabler/icons-react'
 import { createFileRoute } from '@tanstack/react-router'
@@ -9,6 +9,7 @@ import { useShellAuthStore } from '@/stores/shellAuthStore'
 import { featureFlags } from '@/utils/feature-flags'
 
 const ADMIN_TOKEN_STORAGE_KEY = 'chatbridge_admin_token'
+const DOCS_BASE_URL = 'https://github.com/plynch/chatbridge-platform/blob/main'
 
 export const Route = createFileRoute('/settings/reviews')({
   component: RouteComponent,
@@ -451,6 +452,42 @@ function ReviewerProofSurface() {
             <Code>CHATBRIDGE_ENABLE_INTERNAL_PLUGIN_REVIEW=true</Code>.
           </Alert>
 
+          <SimpleGrid cols={{ base: 1, md: 3 }} spacing="lg">
+            <Paper withBorder radius="lg" p="lg">
+              <Stack gap="xs">
+                <Text fw={700}>1. Submit</Text>
+                <Text size="sm" c="dimmed">
+                  A third-party developer posts a manifest URL to the public intake API. The platform fetches the manifest,
+                  validates the contract, and stores a pending registration record.
+                </Text>
+                <Code block>POST /api/chatbridge/registrations</Code>
+              </Stack>
+            </Paper>
+
+            <Paper withBorder radius="lg" p="lg">
+              <Stack gap="xs">
+                <Text fw={700}>2. Review</Text>
+                <Text size="sm" c="dimmed">
+                  Reviewers inspect the submitted manifest, record approval or rejection, and keep the app out of the student
+                  catalog until that decision is made.
+                </Text>
+                <Code block>POST /api/chatbridge/registrations/:id/review</Code>
+              </Stack>
+            </Paper>
+
+            <Paper withBorder radius="lg" p="lg">
+              <Stack gap="xs">
+                <Text fw={700}>3. Publish or disable</Text>
+                <Text size="sm" c="dimmed">
+                  Publication binds the app to a reviewed platform-hosted snapshot. Disable removes that published app from the
+                  runtime catalog without deleting review history.
+                </Text>
+                <Code block>POST /api/chatbridge/registrations/:id/publish</Code>
+                <Code block>POST /api/chatbridge/registrations/:id/disable</Code>
+              </Stack>
+            </Paper>
+          </SimpleGrid>
+
           <SimpleGrid cols={{ base: 1, md: 2 }} spacing="lg">
             <Paper withBorder radius="lg" p="lg">
               <Stack gap="sm">
@@ -478,6 +515,29 @@ function ReviewerProofSurface() {
           </SimpleGrid>
 
           <Paper withBorder radius="lg" p="lg">
+            <Stack gap="sm">
+              <Text fw={700}>Workflow states</Text>
+              <List size="sm" c="dimmed" spacing="xs">
+                <List.Item>
+                  <Code>pending</Code> means the manifest was accepted at intake and is waiting for a reviewer decision.
+                </List.Item>
+                <List.Item>
+                  <Code>approved</Code> means the app passed review but has not yet been promoted into the runtime catalog.
+                </List.Item>
+                <List.Item>
+                  <Code>rejected</Code> means the review failed and the app never becomes discoverable to students.
+                </List.Item>
+                <List.Item>
+                  <Code>published</Code> means the app is bound to a reviewed snapshot under <Code>/reviewed-apps/...</Code> and is live in the approved catalog.
+                </List.Item>
+                <List.Item>
+                  <Code>disabled</Code> means a previously published app has been removed from the live catalog with its review history preserved.
+                </List.Item>
+              </List>
+            </Stack>
+          </Paper>
+
+          <Paper withBorder radius="lg" p="lg">
             <Stack gap="xs">
               <Text fw={700}>What this proves</Text>
               <Text size="sm">1. Public self-serve intake exists.</Text>
@@ -488,10 +548,34 @@ function ReviewerProofSurface() {
             </Stack>
           </Paper>
 
+          <Paper withBorder radius="lg" p="lg">
+            <Stack gap="sm">
+              <Text fw={700}>Reviewer and developer docs</Text>
+              <Text size="sm" c="dimmed">
+                These are the best next reads if you want the full contract, API shapes, or third-party submission instructions.
+              </Text>
+              <Group gap="sm" wrap="wrap">
+                <Button component="a" href={`${DOCS_BASE_URL}/submission/REGISTRATION_REVIEW_VERIFICATION.md`} target="_blank" rel="noreferrer" variant="light" radius="xl">
+                  Review verification doc
+                </Button>
+                <Button component="a" href={`${DOCS_BASE_URL}/docs/chatbridge-plugin-api.md`} target="_blank" rel="noreferrer" variant="light" radius="xl">
+                  Plugin API
+                </Button>
+                <Button component="a" href={`${DOCS_BASE_URL}/docs/third-party-app-submission.md`} target="_blank" rel="noreferrer" variant="light" radius="xl">
+                  Submission guide
+                </Button>
+              </Group>
+              <Text size="sm" c="dimmed">
+                The internal reviewer queue can also be turned on in a controlled environment. This proof page exists so the
+                workflow is understandable even when the full queue is intentionally hidden from student-facing production.
+              </Text>
+            </Stack>
+          </Paper>
+
           <Group justify="space-between" wrap="wrap">
-            <Text size="sm" c="dimmed">
-              Full proof details live in <Code>submission/REGISTRATION_REVIEW_VERIFICATION.md</Code> in the platform repo.
-            </Text>
+            <Anchor href="/settings" size="sm" c="dimmed">
+              Back to Account and Saved Logins
+            </Anchor>
             <Button component="a" href="/settings" variant="light" radius="xl">
               Back to Settings
             </Button>

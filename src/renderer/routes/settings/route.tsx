@@ -6,6 +6,7 @@ import {
   IconCategory,
   IconChevronLeft,
   IconChevronRight,
+  IconChecklist,
   IconCircleDottedLetterM,
   IconFileText,
   IconHome2,
@@ -34,6 +35,12 @@ const ITEMS = [
     mobileTo: '/settings/auth',
     matches: ['/settings', '/settings/auth'],
     icon: <IconShieldLock className="w-full h-full" />,
+  },
+  {
+    key: 'reviews',
+    label: 'App Reviews',
+    matches: ['/settings/reviews'],
+    icon: <IconChecklist className="w-full h-full" />,
   },
   {
     key: 'provider',
@@ -169,6 +176,14 @@ export function SettingsRoot() {
                 onClick={() => void router.navigate({ to: '/apps' })}
               >
                 Apps
+              </Button>
+              <Button
+                variant="subtle"
+                radius="xl"
+                leftSection={<ScalableIcon icon={IconChecklist} size={16} />}
+                onClick={() => void router.navigate({ to: '/settings/reviews' })}
+              >
+                Reviews
               </Button>
             </Flex>
           </Flex>
