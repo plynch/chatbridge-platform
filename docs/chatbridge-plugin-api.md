@@ -90,6 +90,7 @@ Registration records now move through explicit workflow states:
 - `approved`
 - `rejected`
 - `published`
+- `disabled`
 
 Publication binds the approved app to a reviewed platform-hosted snapshot path under `/reviewed-apps/...`, not a mutable third-party production URL.
 

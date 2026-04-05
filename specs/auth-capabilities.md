@@ -73,9 +73,10 @@ The platform can grow its provider list without changing the plugin bridge shape
 
 ## Session Behavior
 
-- While auth is unresolved, session state becomes `awaiting_auth`
+- While provider auth is unresolved, session state becomes `auth-required`
+- While a privileged action is actively running, session may become `capability-pending`
 - On success, session returns to `active`
-- On denial or provider failure, session becomes `failed` or returns a recoverable error state
+- On denial, timeout, or provider failure, session becomes `error`, `timeout`, or `blocked` depending on the failure mode
 
 ## Platform Responsibilities
 

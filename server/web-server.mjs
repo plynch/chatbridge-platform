@@ -257,13 +257,27 @@ function logReminderDebug(tag, details = {}) {
 }
 
 async function appendAuditLog(entry) {
+  const payload = {
+    recordedAt: new Date().toISOString(),
+    ...entry,
+  }
+  const payloadString = JSON.stringify(payload)
+
   try {
-    await mkdir(registrationStorageDir, { recursive: true })
-    const payload = {
-      recordedAt: new Date().toISOString(),
-      ...entry,
+    const db = await getRegistrationDb()
+    if (db) {
+      await db.execute({
+        sql: `
+          INSERT INTO chatbridge_audit_events (event_id, recorded_at, type, area, payload)
+          VALUES (?, ?, ?, ?, ?)
+        `,
+        args: [randomId(), payload.recordedAt, payload.type || 'unknown', payload.area || 'unknown', payloadString],
+      })
+      return
     }
-    await appendFile(auditLogPath, `${JSON.stringify(payload)}\n`, 'utf8')
+
+    await mkdir(registrationStorageDir, { recursive: true })
+    await appendFile(auditLogPath, `${payloadString}\n`, 'utf8')
   } catch (error) {
     console.warn('[chatbridge-audit] failed to persist audit event', error)
   }
@@ -1434,6 +1448,16 @@ async function getRegistrationDb() {
           payload TEXT NOT NULL,
           updated_at TEXT NOT NULL,
           PRIMARY KEY (account_uid, provider)
+        )
+      `)
+
+      await client.execute(`
+        CREATE TABLE IF NOT EXISTS chatbridge_audit_events (
+          event_id TEXT PRIMARY KEY,
+          recorded_at TEXT NOT NULL,
+          type TEXT NOT NULL,
+          area TEXT NOT NULL,
+          payload TEXT NOT NULL
         )
       `)
 

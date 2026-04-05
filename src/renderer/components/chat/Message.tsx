@@ -85,10 +85,7 @@ const _Message: FC<Props> = (props) => {
   const {
     userAvatarKey,
     showMessageTimestamp,
-    showModelName,
-    showTokenCount,
     showWordCount,
-    showTokenUsed,
     showFirstTokenLatency,
     enableMarkdownRendering,
     enableLaTeXRendering,
@@ -186,13 +183,6 @@ const _Message: FC<Props> = (props) => {
   // because they are technical/universal abbreviations that remain readable across all locales.
   const tips: { label: string; tooltip?: string }[] = []
   if (props.sessionType === 'chat' || !props.sessionType) {
-    if (showModelName && props.msg.role === 'assistant') {
-      tips.push({ label: props.msg.model || 'unknown', tooltip: t('Model') as string })
-    }
-    if (showTokenUsed && msg.role === 'assistant' && !msg.generating) {
-      const tokens = msg.usage?.totalTokens ? msg.usage.totalTokens : msg.tokensUsed
-      if (tokens) tips.push({ label: `${tokens} tokens`, tooltip: t('Total tokens consumed') as string })
-    }
     if (showWordCount && !msg.generating) {
       const wc = msg.wordCount !== undefined ? msg.wordCount : countWord(getMessageText(msg))
       tips.push({ label: `${wc} words`, tooltip: t('Word count') as string })
@@ -208,9 +198,8 @@ const _Message: FC<Props> = (props) => {
     //   if (msg.tokenCount) tips.push({ label: `${msg.tokenCount} tkn`, tooltip: t('Token count') as string })
     // }
   } else if (props.sessionType === 'picture') {
-    if (showModelName && props.msg.role === 'assistant') {
-      tips.push({ label: props.msg.model || 'unknown', tooltip: t('Model') as string })
-      if (props.msg.style) tips.push({ label: props.msg.style })
+    if (props.msg.role === 'assistant' && props.msg.style) {
+      tips.push({ label: props.msg.style })
     }
   }
 

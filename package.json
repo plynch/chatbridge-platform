@@ -20,6 +20,7 @@
     "build:web": "pnpm run sync:reviewed-apps:committed && cross-env CHATBOX_BUILD_PLATFORM=web electron-vite build",
     "build:web:release": "pnpm run build:web",
     "build:web:rebuild": "pnpm run sync:reviewed-apps && cross-env CHATBOX_BUILD_PLATFORM=web electron-vite build",
+    "verify:release-candidate": "node scripts/verify-release-candidate.mjs && pnpm run build:web",
     "delete-sourcemaps": "ts-node ./.erb/scripts/delete-source-maps-runner.js",
     "postinstall": "node .erb/scripts/postinstall.cjs",
     "package": "ts-node ./.erb/scripts/clean.js && pnpm run build && electron-builder build --publish never",

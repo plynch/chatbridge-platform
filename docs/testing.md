@@ -16,6 +16,21 @@ The goal is not generic coverage. The goal is confidence in the actual platform 
 
 From clean repos, these commands should pass:
 
+### Final release candidate
+
+```bash
+cd repos/chatbridge-platform
+pnpm verify:release-candidate
+```
+
+What this verifies:
+
+- the platform repo is clean
+- the sibling third-party app repos are clean
+- the platform web shell still builds from committed reviewed snapshots
+
+This is the safest pre-submit cut check because it rejects “works on my laptop, still in the working tree” release states.
+
 ### Platform
 
 ```bash
@@ -72,19 +87,27 @@ Math Defender has the strictest current visual gate because it is the most layou
 
 ### 1. Reviewed snapshot rebuild
 
-The platform build runs:
+The default final-submission platform build runs:
 
 ```bash
-pnpm run sync:reviewed-apps
+pnpm run sync:reviewed-apps:committed
 ```
 
-That rebuilds the sibling app repos and refreshes:
+That does **not** rebuild sibling plugin repos. It uses the reviewed snapshots already committed under:
 
 - `public/reviewed-apps/chess`
 - `public/reviewed-apps/vocab-builder`
 - `public/reviewed-apps/math-defender`
 
-This catches broken app builds before a platform web build can finish.
+This is the release-safe path because submission packaging does not depend on dirty sibling worktrees.
+
+If you intentionally want to refresh those snapshots from local sibling repos, use:
+
+```bash
+pnpm run sync:reviewed-apps
+```
+
+That rebuild path is useful during development, but it is not the default final-submission packaging path.
 
 ### 2. Runtime manifest verification
 

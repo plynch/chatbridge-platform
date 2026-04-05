@@ -86,7 +86,7 @@ That means safety does not depend on iframes alone. It depends on:
 - provider allowlists
 - capability allowlists
 - platform-owned auth
-- durable audit records for privileged capability and reviewer actions
+- persisted audit records for privileged capability and reviewer actions
 - versioned reviewed app promotion
 
 ## Current App Types
@@ -195,6 +195,14 @@ From the workspace root, the safest platform build command is:
 ```bash
 ./scripts/with-node22.sh bash -lc 'corepack enable >/dev/null 2>&1 && cd repos/chatbridge-platform && pnpm run build:web'
 ```
+
+If you want the stricter final-submission cut check first, use:
+
+```bash
+./scripts/with-node22.sh bash -lc 'corepack enable >/dev/null 2>&1 && cd repos/chatbridge-platform && pnpm run verify:release-candidate'
+```
+
+That command fails if the platform repo or any sibling third-party app repo still has uncommitted changes.
 
 If you intentionally want to rebuild reviewed snapshots from local sibling plugin repos before bundling the platform, use:
 

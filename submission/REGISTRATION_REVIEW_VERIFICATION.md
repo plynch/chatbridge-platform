@@ -120,7 +120,7 @@ The workflow should demonstrate:
 3. review decisions are durable
 4. publication binds an app to a reviewed platform-hosted snapshot
 5. disable acts as a platform kill switch
-6. privileged reviewer and capability actions create durable audit records
+6. privileged reviewer and capability actions create persisted audit records
 
 ## Relevant source files
 
