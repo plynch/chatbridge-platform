@@ -1,7 +1,7 @@
 import NiceModal from '@ebay/nice-modal-react'
-import { Avatar, Badge, Box, Button, Divider, Flex, Paper, ScrollArea, SimpleGrid, Space, Stack, Text, Title } from '@mantine/core'
+import { Avatar, Badge, Box, Button, Flex, Paper, ScrollArea, Space, Stack, Text, Title } from '@mantine/core'
 import type { CopilotDetail, ImageSource, Session } from '@shared/types'
-import { IconChevronLeft, IconChevronRight, IconMessageCircle2Filled, IconArrowRight, IconX } from '@tabler/icons-react'
+import { IconChevronLeft, IconChevronRight, IconMessageCircle2Filled, IconX } from '@tabler/icons-react'
 import { createFileRoute, useNavigate, useRouterState } from '@tanstack/react-router'
 import { zodValidator } from '@tanstack/zod-adapter'
 import clsx from 'clsx'
@@ -13,7 +13,6 @@ import { ScalableIcon } from '@/components/common/ScalableIcon'
 import { ImageInStorage } from '@/components/Image'
 import InputBox, { type InputBoxPayload } from '@/components/InputBox/InputBox'
 import Page from '@/components/layout/Page'
-import { useApprovedAppCatalog } from '@/features/chatbridge/approvedCatalog'
 import { useMyCopilots } from '@/hooks/useCopilots'
 import { useIsSmallScreen } from '@/hooks/useScreenChange'
 import { resetLocalChatbridgeData } from '@/lib/resetLocalChatbridgeData'
@@ -54,8 +53,6 @@ function Index() {
     ...initEmptyChatSession(),
   })
   const [isResetting, setIsResetting] = useState(false)
-  const approvedAppCatalog = useApprovedAppCatalog()
-
   useEffect(() => {
     if (search.reset !== '1') {
       return
@@ -222,42 +219,6 @@ function Index() {
     return true
   }, [session])
 
-  const starterActivities = useMemo(() => {
-    const promptById: Record<string, string> = {
-      chess: 'I want to play chess',
-      'vocab-builder': 'study vocab',
-      'math-defender': 'I want to practice math',
-    }
-
-    return approvedAppCatalog
-      .filter((app) => app.id !== 'calculator')
-      .filter((app) => Boolean(promptById[app.id]))
-      .map((app) => ({
-        id: app.id,
-        title: app.name,
-        subtitle: app.description,
-        prompt: promptById[app.id],
-        launchLabel: app.presentation?.launchLabel || `Open ${app.name}`,
-        iconLabel: app.presentation?.iconLabel || app.name.slice(0, 2).toUpperCase(),
-        artworkPath: app.presentation?.artworkPath,
-        artworkAlt: app.presentation?.artworkAlt,
-        categoryLabel: app.presentation?.categoryLabel,
-        authProviderBadges: (app.authProviders || []).map((provider) =>
-          `Uses ${provider.charAt(0).toUpperCase()}${provider.slice(1)}`
-        ),
-        iconBackground: app.presentation?.iconBackground || 'linear-gradient(145deg, #dfe7f5 0%, #6f8bbd 100%)',
-        iconForeground: app.presentation?.iconForeground || '#10203b',
-      }))
-  }, [])
-
-  const handleStarterPrompt = useCallback(
-    async (prompt: string) => {
-      const constructedMessage = constructUserMessage(prompt)
-      await handleSubmit({ constructedMessage, needGenerating: true })
-    },
-    [handleSubmit]
-  )
-
   const homeUtilityNav = (
     <Flex gap={isSmallScreen ? 'sm' : 'md'} align="center" justify="center" wrap="wrap">
       <Button
@@ -331,104 +292,14 @@ function Index() {
                   </Flex>
                 </Paper>
                 <Text c="chatbox-secondary" size={isSmallScreen ? 'sm' : 'md'} ta="center" maw={680}>
-                  Pick a game below or type your own question to get started.
+                  Ask ChatBridge for help, or browse the full app directory when you want to launch a tool.
                 </Text>
+                <Button variant="subtle" radius="xl" onClick={() => navigate({ to: '/apps' })}>
+                  Browse apps
+                </Button>
               </>
             )}
           </Stack>
-
-          {!isResetting && (
-            <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="lg" verticalSpacing="lg" className={clsx(widthFull ? 'w-full px-0' : 'w-full max-w-5xl')}>
-              {starterActivities.map((activity) => (
-                <Paper
-                  key={activity.id}
-                  withBorder
-                  radius="xl"
-                  p="lg"
-                  className="cursor-pointer transition-transform hover:-translate-y-0.5 hover:shadow-md"
-                  onClick={() => void handleStarterPrompt(activity.prompt)}
-                  style={{
-                    minHeight: 220,
-                    background:
-                      'linear-gradient(180deg, color-mix(in srgb, var(--mantine-color-body) 92%, white 8%) 0%, var(--mantine-color-body) 100%)',
-                  }}
-                >
-                  <Stack h="100%" justify="space-between">
-                    <Stack gap="md">
-                      <Flex justify="space-between" align="flex-start" gap="md">
-                        {activity.artworkPath ? (
-                          <Box
-                            style={{
-                              width: 76,
-                              height: 76,
-                              borderRadius: 24,
-                              backgroundImage: `url(${activity.artworkPath})`,
-                              backgroundSize: 'cover',
-                              backgroundPosition: 'center',
-                              border: '1px solid rgba(18, 27, 45, 0.08)',
-                              boxShadow: '0 14px 24px rgba(20, 31, 57, 0.12)',
-                            }}
-                            aria-label={activity.artworkAlt || `${activity.title} artwork`}
-                          />
-                        ) : (
-                          <Box
-                            style={{
-                              width: 72,
-                              height: 72,
-                              borderRadius: 24,
-                              display: 'grid',
-                              placeItems: 'center',
-                              background: activity.iconBackground,
-                              color: activity.iconForeground,
-                              fontSize: 28,
-                              fontWeight: 800,
-                              letterSpacing: '-0.05em',
-                              boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.35), 0 14px 24px rgba(0,0,0,0.12)',
-                            }}
-                          >
-                            {activity.iconLabel}
-                          </Box>
-                        )}
-                        <Stack gap="xs" align="flex-end">
-                          {activity.categoryLabel && (
-                            <Badge variant="light" radius="xl" color="blue">
-                              {activity.categoryLabel}
-                            </Badge>
-                          )}
-                          {activity.authProviderBadges.map((label) => (
-                            <Badge key={label} variant="light" radius="xl" color="yellow">
-                              {label}
-                            </Badge>
-                          ))}
-                        </Stack>
-                      </Flex>
-                      <Stack gap={6}>
-                        <Text fw={700} size="lg">
-                          {activity.title}
-                        </Text>
-                        <Text size="sm" c="chatbox-secondary">
-                          {activity.subtitle}
-                        </Text>
-                      </Stack>
-                    </Stack>
-
-                    <Flex align="center" justify="space-between" gap="sm">
-                      <Text size="xs" c="chatbox-tertiary">
-                        {activity.launchLabel}
-                      </Text>
-                      <ScalableIcon icon={IconArrowRight} size={16} className="text-chatbox-tertiary" />
-                    </Flex>
-                  </Stack>
-                </Paper>
-              ))}
-            </SimpleGrid>
-          )}
-
-          {!isResetting && (
-            <Button variant="subtle" radius="xl" onClick={() => navigate({ to: '/apps' })}>
-              See all games and tools
-            </Button>
-          )}
         </Stack>
 
         <Stack gap="sm">
