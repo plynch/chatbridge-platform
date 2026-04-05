@@ -9,6 +9,7 @@ import { sanitizeAppErrorMessage, sanitizeAppPromptKey, sanitizeAppPromptValue, 
 import { v4 as uuidv4 } from 'uuid'
 import { createStore, useStore } from 'zustand'
 import { combine, persist } from 'zustand/middleware'
+import { traceChatbridgeAppOpened } from '@/features/chatbridge/trace'
 import { safeStorage } from './safeStorage'
 
 type PersistedAppSession = {
@@ -149,6 +150,8 @@ export const chatbridgeAppStore = createStore(
         },
 
         openApp: (chatSessionId: string, manifest: ChatbridgeApprovedAppManifest) => {
+          let openedSession: PersistedAppSession | null = null
+
           set((state) => {
             const conversation = state.conversations[chatSessionId] || createConversationState()
             const existingSession = conversation.appSessions[manifest.id]
@@ -158,6 +161,7 @@ export const chatbridgeAppStore = createStore(
               status: 'idle',
               updatedAt: Date.now(),
             }
+            openedSession = nextSession
 
             return {
               conversations: {
@@ -185,6 +189,10 @@ export const chatbridgeAppStore = createStore(
               },
             }
           })
+
+          if (openedSession) {
+            traceChatbridgeAppOpened(chatSessionId, manifest, openedSession.appSessionId, 'direct-open')
+          }
         },
 
         invokeTool: (
@@ -233,6 +241,10 @@ export const chatbridgeAppStore = createStore(
               },
             }
           })
+
+          if (invokedSession) {
+            traceChatbridgeAppOpened(chatSessionId, manifest, invokedSession.appSessionId, 'tool-open')
+          }
 
           return invokedSession
         },

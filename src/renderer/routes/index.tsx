@@ -19,8 +19,9 @@ import { useIsSmallScreen } from '@/hooks/useScreenChange'
 import { resetLocalChatbridgeData } from '@/lib/resetLocalChatbridgeData'
 import { router } from '@/router'
 import { createSession as createSessionStore } from '@/stores/chatStore'
-import { submitNewUserMessage, switchCurrentSession } from '@/stores/sessionActions'
+import { switchCurrentSession } from '@/stores/session/crud'
 import { constructUserMessage, initEmptyChatSession } from '@/stores/sessionHelpers'
+import { submitNewUserMessage } from '@/stores/session/messages'
 import { useUIStore } from '@/stores/uiStore'
 
 export const Route = createFileRoute('/')({

@@ -47,7 +47,8 @@ I used conservative MVP assumptions rather than best-case demo numbers:
 - Session/thread naming: `1` extra call per session at about `600` input + `30` output tokens
 - Average sessions per user per month for projections: `8`
 - Average app tool invocations per session: `1-2`, but the current apps are mostly deterministic and client-side, so tool routing does not materially change the token budget
-- If Langfuse tracing is added later for every tool call, I model `1 billable Langfuse unit` per traced tool call as the base case
+- ChatBridge now ships platform-owned Langfuse tracing for app tool discovery, app opens, delivered app tool invocations, app readiness, and app completion events
+- I model `1 billable Langfuse unit` per traced tool or app-lifecycle event as the base case
 - Sensitivity case: `2 traced tool calls per session` to cover one app launch plus one follow-up tool or capability event
 - No separate AI billing for Chess gameplay, Vocab Builder flashcards, or Math Defender gameplay
 - Optional long-thread compaction and image generation are excluded from the base estimate because they are not required for the final submission path
@@ -55,7 +56,7 @@ I used conservative MVP assumptions rather than best-case demo numbers:
 Important modeling note:
 
 - Langfuse's visible pricing page exposes pricing in `billable units`, but the page does not define that unit inline. I am therefore using a conservative operational assumption of `1 Langfuse billable unit per traced tool call`.
-- Important submission note: ChatBridge does **not** yet ship Langfuse tracing in the current final-submission code. The Langfuse table below is an optional future observability model, not a claim that tracing is already implemented.
+- Important submission note: the current implementation traces platform-owned app/tool lifecycle events, not every possible renderer action or full raw transcript. The Langfuse table below is therefore best read as a conservative operational model for traced app/tool activity, not as a guarantee that every future product event will be emitted one-for-one.
 
 ## Unit Economics
 
@@ -200,7 +201,7 @@ Best next mitigations:
 
 For the write-up, I would state:
 
-> ChatBridge currently uses a low-cost single-model path (`gpt-4o-mini`) for host chat, while the embedded apps run without their own model calls. Under conservative assumptions, expected AI cost is about half a cent per student session, and a safer planning budget is about one cent per session. If Langfuse is added later to trace every tool call, that would add a modest observability cost layer, typically around a `$29/month` production baseline at pilot scale and still much smaller than model spend at larger user counts. At larger scale, the first throughput bottleneck is still the host chat inference path, but tracing ingestion would become a secondary scaling concern once tool-call volume spikes.
+> ChatBridge currently uses a low-cost single-model path (`gpt-4o-mini`) for host chat, while the embedded apps run without their own model calls. Under conservative assumptions, expected AI cost is about half a cent per student session, and a safer planning budget is about one cent per session. The platform now emits Langfuse traces for approved app/tool lifecycle events, which adds a modest observability cost layer, typically around a `$29/month` production baseline at pilot scale and still much smaller than model spend at larger user counts. At larger scale, the first throughput bottleneck is still the host chat inference path, but tracing ingestion would become a secondary scaling concern once tool-call volume spikes.
 
 ## Sources
 

@@ -8,7 +8,7 @@ import { useApprovedAppCatalog } from '@/features/chatbridge/approvedCatalog'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
 import { createSession as createSessionStore } from '@/stores/chatStore'
 import { chatbridgeAppStore } from '@/stores/chatbridgeAppStore'
-import { switchCurrentSession } from '@/stores/sessionActions'
+import { switchCurrentSession } from '@/stores/session/crud'
 import { initEmptyChatSession } from '@/stores/sessionHelpers'
 
 export const Route = createFileRoute('/apps')({

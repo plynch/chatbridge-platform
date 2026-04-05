@@ -37,6 +37,9 @@ const firebaseAppId = process.env.FIREBASE_APP_ID || ''
 const googleClientId = process.env.GOOGLE_CLIENT_ID || ''
 const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET || ''
 const googleRedirectUri = process.env.GOOGLE_OAUTH_REDIRECT_URI || ''
+const langfusePublicKey = process.env.LANGFUSE_PUBLIC_KEY || ''
+const langfuseSecretKey = process.env.LANGFUSE_SECRET_KEY || ''
+const langfuseBaseUrl = process.env.LANGFUSE_BASE_URL || ''
 const cookieSecret = process.env.CHATBRIDGE_COOKIE_SECRET || googleClientSecret || openRouterKey || 'chatbridge-dev-secret'
 const cookieKey = createHash('sha256').update(cookieSecret).digest()
 
@@ -55,6 +58,7 @@ const allowLocalRegistrationFallback =
   (!process.env.RAILWAY_ENVIRONMENT_NAME && process.env.NODE_ENV !== 'production')
 
 let registrationDbPromise = null
+let langfuseTracingPromise = null
 
 const MIME_TYPES = {
   '.css': 'text/css; charset=utf-8',
@@ -245,6 +249,277 @@ function shortUid(value) {
     return null
   }
   return value.slice(0, 8)
+}
+
+function traceUserId(value) {
+  if (typeof value !== 'string' || !value) {
+    return null
+  }
+  return createHash('sha256').update(`chatbridge:${value}`).digest('hex').slice(0, 24)
+}
+
+function hasLangfuseTracingConfig() {
+  return Boolean(langfusePublicKey && langfuseSecretKey && langfuseBaseUrl)
+}
+
+async function getLangfuseTracing() {
+  if (langfuseTracingPromise) {
+    return langfuseTracingPromise
+  }
+
+  if (!hasLangfuseTracingConfig()) {
+    langfuseTracingPromise = Promise.resolve(null)
+    return langfuseTracingPromise
+  }
+
+  langfuseTracingPromise = (async () => {
+    try {
+      const [{ NodeSDK }, { LangfuseSpanProcessor }, tracingModule] = await Promise.all([
+        import('@opentelemetry/sdk-node'),
+        import('@langfuse/otel'),
+        import('@langfuse/tracing'),
+      ])
+
+      const sdk = new NodeSDK({
+        spanProcessors: [new LangfuseSpanProcessor()],
+      })
+
+      sdk.start()
+
+      let shutdownStarted = false
+      const shutdown = async () => {
+        if (shutdownStarted) {
+          return
+        }
+        shutdownStarted = true
+        try {
+          await sdk.shutdown()
+        } catch (error) {
+          console.warn('[langfuse] failed to flush tracing data', error)
+        }
+      }
+
+      process.once('SIGTERM', () => {
+        void shutdown()
+      })
+      process.once('SIGINT', () => {
+        void shutdown()
+      })
+
+      return {
+        sdk,
+        shutdown,
+        startActiveObservation: tracingModule.startActiveObservation,
+        propagateAttributes: tracingModule.propagateAttributes,
+      }
+    } catch (error) {
+      console.warn('[langfuse] tracing unavailable, continuing without export', error)
+      return null
+    }
+  })()
+
+  return langfuseTracingPromise
+}
+
+function sanitizeTraceString(value, maxLength = 160) {
+  if (typeof value !== 'string') {
+    return null
+  }
+  const trimmed = value.trim()
+  if (!trimmed) {
+    return null
+  }
+  return trimmed.slice(0, maxLength)
+}
+
+function sanitizeTraceStringArray(value, maxItems = 12, maxItemLength = 80) {
+  if (!Array.isArray(value)) {
+    return []
+  }
+
+  return value
+    .map((entry) => sanitizeTraceString(entry, maxItemLength))
+    .filter((entry) => Boolean(entry))
+    .slice(0, maxItems)
+}
+
+function sanitizeTraceMetadata(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return {}
+  }
+
+  return Object.fromEntries(
+    Object.entries(value)
+      .map(([key, entryValue]) => {
+        const safeKey = sanitizeTraceString(key, 80)
+        if (!safeKey) {
+          return null
+        }
+
+        if (typeof entryValue === 'string') {
+          const safeValue = sanitizeTraceString(entryValue, 200)
+          return safeValue ? [safeKey, safeValue] : null
+        }
+
+        if (typeof entryValue === 'number' || typeof entryValue === 'boolean') {
+          return [safeKey, entryValue]
+        }
+
+        if (Array.isArray(entryValue)) {
+          const safeValue = sanitizeTraceStringArray(entryValue, 12, 80)
+          return safeValue.length ? [safeKey, safeValue] : null
+        }
+
+        return null
+      })
+      .filter((entry) => Boolean(entry))
+  )
+}
+
+function sanitizeTraceInput(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return undefined
+  }
+  const sanitized = sanitizeTraceMetadata(value)
+  return Object.keys(sanitized).length ? sanitized : undefined
+}
+
+function parseChatbridgeTraceEvent(payload) {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    return null
+  }
+
+  const kind = sanitizeTraceString(payload.kind, 80)
+  const chatSessionId = sanitizeTraceString(payload.chatSessionId, 120)
+
+  if (!kind || !chatSessionId) {
+    return null
+  }
+
+  const baseEvent = {
+    kind,
+    chatSessionId,
+    appId: sanitizeTraceString(payload.appId, 80),
+    appName: sanitizeTraceString(payload.appName, 120),
+    appSessionId: sanitizeTraceString(payload.appSessionId, 120),
+    toolName: sanitizeTraceString(payload.toolName, 120),
+    invocationId: sanitizeTraceString(payload.invocationId, 120),
+    source: sanitizeTraceString(payload.source, 80),
+    summary: sanitizeTraceString(payload.summary, 200),
+    argKeys: sanitizeTraceStringArray(payload.argKeys, 12, 80),
+    metadata: sanitizeTraceMetadata(payload.metadata),
+  }
+
+  switch (kind) {
+    case 'chatbridge.tools.discovered':
+    case 'chatbridge.app.opened':
+    case 'chatbridge.app.tool.requested':
+    case 'chatbridge.app.tool.delivered':
+    case 'chatbridge.app.ready':
+    case 'chatbridge.app.complete':
+      return baseEvent
+    default:
+      return null
+  }
+}
+
+async function recordChatbridgeTrace(req, event) {
+  const tracing = await getLangfuseTracing()
+  if (!tracing) {
+    return false
+  }
+
+  const shellSession = getShellSession(req)
+  const traceUser = traceUserId(shellSession?.uid)
+  const traceSessionId = sanitizeTraceString(`chat:${event.chatSessionId}`, 160)
+  const observationType =
+    event.kind === 'chatbridge.app.tool.requested' || event.kind === 'chatbridge.app.tool.delivered' ? 'tool' : 'event'
+  const eventName = event.kind
+  const observationMetadata = {
+    platform: 'chatbridge',
+    appId: event.appId,
+    appName: event.appName,
+    appSessionId: event.appSessionId,
+    toolName: event.toolName,
+    invocationId: event.invocationId,
+    source: event.source,
+    argKeys: event.argKeys,
+    ...event.metadata,
+  }
+  const propagatedMetadata = Object.fromEntries(
+    Object.entries({
+      appId: event.appId,
+      appSessionId: event.appSessionId,
+      toolName: event.toolName,
+      invocationId: event.invocationId,
+      source: event.source,
+    }).filter(([, value]) => typeof value === 'string' && value)
+  )
+
+  try {
+    await tracing.startActiveObservation(
+      eventName,
+      async (observation) => {
+        await tracing.propagateAttributes(
+          {
+            userId: traceUser || undefined,
+            sessionId: traceSessionId || undefined,
+            metadata: propagatedMetadata,
+          },
+          async () => {
+            observation.update({
+              input:
+                sanitizeTraceInput({
+                  appId: event.appId,
+                  appName: event.appName,
+                  appSessionId: event.appSessionId,
+                  toolName: event.toolName,
+                  invocationId: event.invocationId,
+                  source: event.source,
+                  argKeys: event.argKeys,
+                }) || event.kind,
+              output: event.summary ? { summary: event.summary } : { status: 'recorded' },
+              metadata: observationMetadata,
+              environment: process.env.RAILWAY_ENVIRONMENT_NAME || process.env.NODE_ENV || 'development',
+            })
+          }
+        )
+      },
+      { asType: observationType }
+    )
+    return true
+  } catch (error) {
+    console.warn('[langfuse] failed to record chatbridge trace', { event: event.kind, error })
+    return false
+  }
+}
+
+async function handleChatbridgeTrace(req, res) {
+  if (req.method !== 'POST') {
+    res.writeHead(405, { Allow: 'POST' })
+    res.end()
+    return
+  }
+
+  let payload
+  try {
+    const requestBody = await readRequestBody(req)
+    payload = requestBody.length ? JSON.parse(requestBody.toString('utf8')) : {}
+  } catch {
+    return sendJson(res, 400, { error: 'Invalid JSON body' })
+  }
+
+  const event = parseChatbridgeTraceEvent(payload)
+  if (!event) {
+    return sendJson(res, 400, { error: 'Invalid trace payload' })
+  }
+
+  const traced = await recordChatbridgeTrace(req, event)
+  return sendJson(res, 202, {
+    ok: true,
+    traced,
+    enabled: hasLangfuseTracingConfig(),
+  })
 }
 
 function logReminderDebug(tag, details = {}) {
@@ -2393,6 +2668,10 @@ const server = http.createServer(async (req, res) => {
 
     if (url.pathname === '/api/chatbridge/app-session-token') {
       return await handleAppSessionToken(req, res)
+    }
+
+    if (url.pathname === '/api/chatbridge/trace') {
+      return await handleChatbridgeTrace(req, res)
     }
 
     if (url.pathname === '/api/chatbridge/auth/google/status') {

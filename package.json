@@ -288,6 +288,8 @@
     "zustand": "^5.0.6"
   },
   "dependencies": {
+    "@langfuse/otel": "^5.0.2",
+    "@langfuse/tracing": "^5.0.2",
     "@libsql/client": "^0.15.6",
     "@lobehub/icons": "^4.0.2",
     "@mastra/core": "^0.13.2",
@@ -295,6 +297,8 @@
     "@mastra/rag": "^1.0.8",
     "@modelcontextprotocol/sdk": "^1.15.1",
     "@mozilla/readability": "^0.5.0",
+    "@opentelemetry/api": "^1.9.1",
+    "@opentelemetry/sdk-node": "^0.214.0",
     "@sentry/node": "^9.28.1",
     "auto-launch": "^5.0.6",
     "chardet": "^2.1.0",

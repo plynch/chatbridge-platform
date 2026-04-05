@@ -15,6 +15,7 @@ import { IconApps, IconChevronDown, IconPlayerPause, IconSparkles } from '@table
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { getApprovedAppManifest, useApprovedAppCatalog } from '@/features/chatbridge/approvedCatalog'
+import { traceChatbridgeAppComplete, traceChatbridgeAppReady, traceChatbridgeToolDelivered } from '@/features/chatbridge/trace'
 import { insertMessage } from '@/stores/session/messages'
 import { add as addToast } from '@/stores/toastActions'
 import { chatbridgeAppStore, useChatbridgeAppStore } from '@/stores/chatbridgeAppStore'
@@ -695,6 +696,12 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
           setIframeLoadError(null)
           setWorkspaceRecoveryState(null)
           readyWorkspaceKeyRef.current = activeWorkspaceKey
+          traceChatbridgeAppReady({
+            chatSessionId: sessionId,
+            manifest,
+            appSessionId: activeSession.appSessionId,
+            summary: message.payload?.summary,
+          })
           markReady(sessionId, manifest.id, message.payload?.summary)
           break
         case 'app.state.update':
@@ -709,6 +716,15 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
           clearIframeLoadTimeout()
           setIframeLoadError(null)
           setWorkspaceRecoveryState(null)
+          traceChatbridgeAppComplete({
+            chatSessionId: sessionId,
+            manifest,
+            appSessionId: activeSession.appSessionId,
+            summary: safeSummary,
+            metadata: {
+              result: message.payload.result || 'completed',
+            },
+          })
           completeApp(sessionId, manifest.id, {
             ...message.payload,
             summary: safeSummary,
@@ -864,6 +880,13 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
           payload: activeSession.pendingToolInvocation!,
         })
         if (delivered) {
+          traceChatbridgeToolDelivered({
+            chatSessionId: sessionId,
+            manifest: activeManifest,
+            appSessionId: activeSession.appSessionId,
+            toolName: activeSession.pendingToolInvocation!.toolName,
+            invocationId: activeSession.pendingToolInvocation!.invocationId,
+          })
           markInvocationDelivered(sessionId, activeManifest.id, activeSession.pendingToolInvocation!.invocationId)
         }
       }, 50)
@@ -887,6 +910,13 @@ export default function AppDock({ sessionId, showStarterChips = false }: AppDock
       payload: activeSession.pendingToolInvocation,
     })
     if (delivered) {
+      traceChatbridgeToolDelivered({
+        chatSessionId: sessionId,
+        manifest: activeManifest,
+        appSessionId: activeSession.appSessionId,
+        toolName: activeSession.pendingToolInvocation.toolName,
+        invocationId: activeSession.pendingToolInvocation.invocationId,
+      })
       markInvocationDelivered(sessionId, activeManifest.id, activeSession.pendingToolInvocation.invocationId)
     }
   }, [activeManifest, activeSession, markInvocationDelivered, postToActiveApp, sessionId])

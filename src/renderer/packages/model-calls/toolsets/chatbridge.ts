@@ -1,6 +1,7 @@
 import { tool } from 'ai'
 import z from 'zod'
 import { getToolDiscoveryApps } from '@/features/chatbridge/approvedCatalog'
+import { traceChatbridgeToolDiscovery, traceChatbridgeToolRequested } from '@/features/chatbridge/trace'
 import { chatbridgeAppStore } from '@/stores/chatbridgeAppStore'
 
 const toolSetDescription = `
@@ -51,6 +52,8 @@ export function getChatbridgeToolSet(sessionId: string) {
     return { description: '', tools: {} }
   }
 
+  traceChatbridgeToolDiscovery(sessionId, manifests)
+
   const tools = Object.fromEntries(
     manifests.flatMap((manifest) =>
       manifest.tools.map((toolSchema) => [
@@ -71,6 +74,8 @@ export function getChatbridgeToolSet(sessionId: string) {
             const invokedSession = chatbridgeAppStore
               .getState()
               .invokeTool(sessionId, manifest, toolSchema.name, nextInput)
+
+            traceChatbridgeToolRequested(sessionId, manifest, invokedSession?.appSessionId, toolSchema.name, nextInput)
 
             return {
               appId: manifest.id,
