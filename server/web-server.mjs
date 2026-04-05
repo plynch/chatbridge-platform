@@ -423,6 +423,39 @@ function parseChatbridgeTraceEvent(payload) {
   }
 }
 
+function buildTraceSessionId(event) {
+  const metadataRequestId =
+    event?.metadata && typeof event.metadata === 'object' && !Array.isArray(event.metadata) ? event.metadata.requestId : null
+
+  if (typeof event?.chatSessionId === 'string' && event.chatSessionId) {
+    return sanitizeTraceString(`chat:${event.chatSessionId}`, 160)
+  }
+  if (typeof event?.appSessionId === 'string' && event.appSessionId) {
+    return sanitizeTraceString(`app:${event.appSessionId}`, 160)
+  }
+  if (typeof event?.invocationId === 'string' && event.invocationId) {
+    return sanitizeTraceString(`invoke:${event.invocationId}`, 160)
+  }
+  if (typeof metadataRequestId === 'string' && metadataRequestId) {
+    return sanitizeTraceString(`registration:${metadataRequestId}`, 160)
+  }
+  return null
+}
+
+function getTraceObservationType(kind) {
+  switch (kind) {
+    case 'chatbridge.app.tool.requested':
+    case 'chatbridge.app.tool.delivered':
+    case 'chatbridge.app-session-token.issued':
+    case 'chatbridge.capability.google-calendar.requested':
+    case 'chatbridge.capability.google-calendar.completed':
+    case 'chatbridge.capability.google-calendar.failed':
+      return 'tool'
+    default:
+      return 'event'
+  }
+}
+
 async function recordChatbridgeTrace(req, event) {
   const tracing = await getLangfuseTracing()
   if (!tracing) {
@@ -431,12 +464,12 @@ async function recordChatbridgeTrace(req, event) {
 
   const shellSession = getShellSession(req)
   const traceUser = traceUserId(shellSession?.uid)
-  const traceSessionId = sanitizeTraceString(`chat:${event.chatSessionId}`, 160)
-  const observationType =
-    event.kind === 'chatbridge.app.tool.requested' || event.kind === 'chatbridge.app.tool.delivered' ? 'tool' : 'event'
+  const traceSessionId = buildTraceSessionId(event)
+  const observationType = getTraceObservationType(event.kind)
   const eventName = event.kind
   const observationMetadata = {
     platform: 'chatbridge',
+    chatSessionId: event.chatSessionId,
     appId: event.appId,
     appName: event.appName,
     appSessionId: event.appSessionId,
@@ -1247,6 +1280,15 @@ async function handleGoogleStatus(req, res) {
   }
   const tokens = await getGoogleTokensForShellSession(shellSession)
   const needsReconnect = Boolean(tokens?.refreshToken) && !hasRequiredGoogleCalendarScope(tokens?.scope)
+  void recordChatbridgeTrace(req, {
+    kind: 'chatbridge.auth.google.status',
+    source: 'platform-route',
+    metadata: {
+      connected: Boolean(tokens?.refreshToken) && !needsReconnect,
+      needsReconnect,
+      accountRequired: false,
+    },
+  })
   return sendJson(res, 200, {
     configured: isGooglePlatformConfigured(),
     connected: Boolean(tokens?.refreshToken) && !needsReconnect,
@@ -1309,6 +1351,19 @@ async function handleAppSessionToken(req, res) {
   })
 
   const expiresAt = Date.now() + APP_SESSION_TOKEN_TTL_MS
+  void recordChatbridgeTrace(req, {
+    kind: 'chatbridge.app-session-token.issued',
+    appId: manifest.id,
+    appName: manifest.name,
+    appSessionId: payload.appSessionId.trim(),
+    source: 'platform-route',
+    metadata: {
+      manifestVersion: manifest.version,
+      authProviders: manifest.authProviders || [],
+      allowedCapabilities: manifest.allowedCapabilities || [],
+      ttlMs: APP_SESSION_TOKEN_TTL_MS,
+    },
+  })
   return sendJson(res, 200, {
     token: buildAppSessionToken(shellSession, manifest, payload.appSessionId.trim()),
     expiresAt,
@@ -1336,6 +1391,18 @@ async function handleAppScopedGoogleStatus(req, res) {
     hasRefreshToken: Boolean(tokens?.refreshToken),
     hasCalendarScope: hasRequiredGoogleCalendarScope(tokens?.scope),
     email: tokens?.email || null,
+  })
+  void recordChatbridgeTrace(req, {
+    kind: 'chatbridge.auth.google.status',
+    appId: context.manifest.id,
+    appName: context.manifest.name,
+    appSessionId: context.appSession.appSessionId,
+    source: 'app-scoped',
+    metadata: {
+      connected: Boolean(tokens?.refreshToken) && !needsReconnect,
+      needsReconnect,
+      accountRequired: false,
+    },
   })
   return sendJson(res, 200, {
     configured: isGooglePlatformConfigured(),
@@ -1398,6 +1465,13 @@ async function handleCalendarCreate(req, res) {
   }
 
   const tokens = await getGoogleTokensForShellSession(context.shellSession)
+  void recordChatbridgeTrace(req, {
+    kind: 'chatbridge.capability.google-calendar.requested',
+    appId: context.manifest.id,
+    appName: context.manifest.name,
+    appSessionId: context.appSession.appSessionId,
+    source: 'platform-route',
+  })
   logReminderDebug('calendar-create:request', {
     shellUid: shortUid(context.shellSession.uid),
     appId: context.manifest.id,
@@ -1412,6 +1486,16 @@ async function handleCalendarCreate(req, res) {
       appId: context.manifest.id,
       appSessionId: context.appSession.appSessionId,
     })
+    void recordChatbridgeTrace(req, {
+      kind: 'chatbridge.capability.google-calendar.failed',
+      appId: context.manifest.id,
+      appName: context.manifest.name,
+      appSessionId: context.appSession.appSessionId,
+      source: 'platform-route',
+      metadata: {
+        reason: 'no-google-token',
+      },
+    })
     return sendJson(res, 401, { error: 'Google Calendar is not connected' })
   }
 
@@ -1422,6 +1506,16 @@ async function handleCalendarCreate(req, res) {
       appId: context.manifest.id,
       appSessionId: context.appSession.appSessionId,
       scope: tokens?.scope || null,
+    })
+    void recordChatbridgeTrace(req, {
+      kind: 'chatbridge.capability.google-calendar.failed',
+      appId: context.manifest.id,
+      appName: context.manifest.name,
+      appSessionId: context.appSession.appSessionId,
+      source: 'platform-route',
+      metadata: {
+        reason: 'scope-missing',
+      },
     })
     return sendJson(res, 401, {
       error: 'Reconnect Google in Saved Logins to grant Calendar access.',
@@ -1471,6 +1565,16 @@ async function handleCalendarCreate(req, res) {
       appSessionId: context.appSession.appSessionId,
       eventId: event.id || null,
     })
+    void recordChatbridgeTrace(req, {
+      kind: 'chatbridge.capability.google-calendar.completed',
+      appId: context.manifest.id,
+      appName: context.manifest.name,
+      appSessionId: context.appSession.appSessionId,
+      source: 'platform-route',
+      metadata: {
+        eventId: event.id || null,
+      },
+    })
     return sendJson(res, 200, {
       ok: true,
       eventId: event.id,
@@ -1493,6 +1597,16 @@ async function handleCalendarCreate(req, res) {
       appSessionId: context.appSession.appSessionId,
       error: message,
       needsReconnect,
+    })
+    void recordChatbridgeTrace(req, {
+      kind: 'chatbridge.capability.google-calendar.failed',
+      appId: context.manifest.id,
+      appName: context.manifest.name,
+      appSessionId: context.appSession.appSessionId,
+      source: 'platform-route',
+      metadata: {
+        reason: needsReconnect ? 'provider-reconnect-required' : 'provider-error',
+      },
     })
     return sendJson(
       res,
@@ -2357,6 +2471,20 @@ async function handleRegistrationCollection(req, res) {
 
     requests.unshift(record)
     await writeRegistrationRecords(requests)
+    void recordChatbridgeTrace(req, {
+      kind: 'chatbridge.registration.submitted',
+      appId: normalizedManifest.id,
+      appName: normalizedManifest.name,
+      source: 'registration-intake',
+      metadata: {
+        requestId: record.id,
+        requestedEnvironment,
+        manifestVersion: normalizedManifest.version,
+        authType: normalizedManifest.authType,
+        authProviders: normalizedManifest.authProviders,
+        toolNames: normalizedManifest.tools.map((tool) => tool.name),
+      },
+    })
     return sendJson(res, 201, { ok: true, request: sanitizeRegistrationRecord(record) })
   } catch (error) {
     console.error('[chatbridge-registration] submission failed', error)
@@ -2452,6 +2580,17 @@ async function handleRegistrationReviewAction(req, res, url) {
 
   requests[index] = nextRecord
   await writeRegistrationRecords(requests)
+  void recordChatbridgeTrace(req, {
+    kind: 'chatbridge.registration.reviewed',
+    appId: current.manifest.id,
+    appName: current.manifest.name,
+    source: 'registration-review',
+    metadata: {
+      requestId,
+      decision,
+      status: nextRecord.status,
+    },
+  })
   await appendAuditLog({
     type: 'registration.review',
     area: 'chatbridge-registration',
@@ -2528,6 +2667,18 @@ async function handleRegistrationPublishAction(req, res, url) {
 
     requests[index] = nextRecord
     await writeRegistrationRecords(requests)
+    void recordChatbridgeTrace(req, {
+      kind: 'chatbridge.registration.published',
+      appId: current.manifest.id,
+      appName: current.manifest.name,
+      source: 'registration-publish',
+      metadata: {
+        requestId,
+        environment,
+        snapshotEntryPath,
+        snapshotVersion: current.manifest.version,
+      },
+    })
     await appendAuditLog({
       type: 'registration.publish',
       area: 'chatbridge-registration',
@@ -2594,6 +2745,16 @@ async function handleRegistrationDisableAction(req, res, url) {
 
   requests[index] = nextRecord
   await writeRegistrationRecords(requests)
+  void recordChatbridgeTrace(req, {
+    kind: 'chatbridge.registration.disabled',
+    appId: current.manifest.id,
+    appName: current.manifest.name,
+    source: 'registration-disable',
+    metadata: {
+      requestId,
+      status: nextRecord.status,
+    },
+  })
   await appendAuditLog({
     type: 'registration.disable',
     area: 'chatbridge-registration',
@@ -2663,7 +2824,16 @@ const server = http.createServer(async (req, res) => {
       const forwardedProtoHeader = req.headers['x-forwarded-proto']
       const forwardedProto = Array.isArray(forwardedProtoHeader) ? forwardedProtoHeader[0] : forwardedProtoHeader
       const protocol = forwardedProto || 'http'
-      return sendJson(res, 200, { apps: await readApprovedCatalog(`${protocol}://${req.headers.host || 'localhost'}`) })
+      const apps = await readApprovedCatalog(`${protocol}://${req.headers.host || 'localhost'}`)
+      void recordChatbridgeTrace(req, {
+        kind: 'chatbridge.catalog.served',
+        source: 'platform-route',
+        metadata: {
+          appCount: apps.length,
+          appIds: apps.map((app) => app.id),
+        },
+      })
+      return sendJson(res, 200, { apps })
     }
 
     if (url.pathname === '/api/chatbridge/app-session-token') {
