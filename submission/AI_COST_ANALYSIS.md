@@ -197,12 +197,6 @@ Best next mitigations:
 - If we switch the default model from `gpt-4o-mini` to a larger model, the numbers above will no longer hold
 - The cheapest way to control spend is to keep the app UIs deterministic and local, and use the model mainly for chat guidance, routing, and follow-up
 
-## Recommendation For Final Submission
-
-For the write-up, I would state:
-
-> ChatBridge currently uses a low-cost single-model path (`gpt-4o-mini`) for host chat, while the embedded apps run without their own model calls. Under conservative assumptions, expected AI cost is about half a cent per student session, and a safer planning budget is about one cent per session. The platform now emits Langfuse traces for approved app/tool lifecycle events, which adds a modest observability cost layer, typically around a `$29/month` production baseline at pilot scale and still much smaller than model spend at larger user counts. At larger scale, the first throughput bottleneck is still the host chat inference path, but tracing ingestion would become a secondary scaling concern once tool-call volume spikes.
-
 ## Sources
 
 - OpenAI GPT-4o mini model page: https://developers.openai.com/api/docs/models/gpt-4o-mini

@@ -1,15 +1,28 @@
 # Third-Party App Submission Guide
 
-This guide is written for **third-party app developers and their coding agents**.
+This guide is for **third-party app developers and their coding agents**.
 
-The goal is simple:
+If you want to build a ChatBridge-compatible app, there are only four things you need to get right:
 
-- build a ChatBridge-compatible app
-- expose a valid `manifest.json`
-- use the platform bridge correctly
-- submit the app for review without editing the platform repo
+1. expose a valid `manifest.json`
+2. implement the ChatBridge message bridge
+3. let the platform own auth and privileged capabilities
+4. submit your manifest URL for review
 
-If you only read one file before building a plugin, read this one.
+You do **not** need to edit the ChatBridge platform repo just to submit an app.
+
+## The 60-second version
+
+Build a web app that can run at a stable origin, host `manifest.json` on that same origin, declare at least one tool, implement the bridge events below, and submit the manifest URL to:
+
+- `POST /api/chatbridge/registrations`
+
+Your app is **not** immediately visible to students after submission. ChatBridge uses an approval-based workflow:
+
+- developer submits manifest
+- reviewer approves or rejects it
+- approved app is published to a reviewed platform-hosted snapshot
+- published app can later be disabled if needed
 
 ## What ChatBridge expects
 
@@ -17,30 +30,30 @@ ChatBridge supports approved third-party learning apps that:
 
 - run as a **remote** web app
 - render their own UI inside the ChatBridge workspace
-- declare tools through a manifest
+- declare their tools in a manifest
 - communicate with the platform through a small `postMessage` bridge
-- let the platform own auth and privileged provider-backed actions
+- let the platform own auth and provider-backed capabilities
 
-The platform does **not** expect you to:
+ChatBridge does **not** expect you to:
 
-- patch the ChatBridge host repo just to submit your app
-- run your own Google OAuth inside the app
-- hold provider refresh tokens inside your app code
-- publish straight to students without approval
+- patch the host repo just to submit your app
+- run raw Google OAuth inside the app iframe
+- store refresh tokens in your own app code
+- ship straight to students without approval
 
-## Fast path for agents
+## Fast path for coding agents
 
 Use this sequence exactly:
 
-1. Build a web app that can run at a stable origin.
+1. Build a web app that runs at a stable origin.
 2. Host `manifest.json` on the same origin as the app entrypoint.
 3. Declare at least one tool in the manifest.
-4. Implement the ChatBridge message bridge:
+4. Implement the minimum bridge lifecycle:
    - receive `platform.init`
    - receive `tool.invoke`
    - send `app.ready`
    - send `app.state.update`
-   - send `app.complete` when the study/game flow is truly done
+   - send `app.complete`
 5. If you need Google-backed reminders, request them through the platform:
    - `auth.request`
    - `capability.request`
@@ -48,13 +61,13 @@ Use this sequence exactly:
 7. Submit the manifest URL through `POST /api/chatbridge/registrations`.
 8. Treat every behavior-changing production update as a new reviewable version.
 
-## Required manifest contract
+## Manifest contract
 
 Your app must expose a `manifest.json` that matches the platform contract.
 
-Use the example in:
+Start with:
 
-- [examples/chatbridge-manifest.example.json](./examples/chatbridge-manifest.example.json)
+- [example manifest](./examples/chatbridge-manifest.example.json)
 
 ### Required fields
 
@@ -75,9 +88,9 @@ Your manifest must include:
 - `presentation`
 - `tools`
 
-### Allowed values
+### Currently accepted values
 
-Current platform validation only accepts:
+Current registration validation accepts:
 
 - `runtime`: `remote`
 - `authType`: `external-public` or `external-authenticated`
@@ -86,7 +99,7 @@ Current platform validation only accepts:
 
 ### Hard validation rules
 
-The current registration validator will reject your manifest if:
+The current registration validator rejects your manifest if:
 
 - `manifestUrl` is not `https`, unless you are on localhost during development
 - `runtime` is not `remote`
@@ -105,16 +118,16 @@ Important implication:
 
 The chatbot only sees the tools you declare in the manifest.
 
-That means your tool design matters more than your internal UI architecture.
+That means tool design matters more than your internal component structure.
 
-Good tool design:
+Good tools:
 
-- exposes one clear user intent
-- uses a stable, descriptive tool name
-- keeps parameters small and structured
-- leaves detailed choice to the app UI when possible
+- represent one clear user intent
+- use stable, descriptive names
+- keep parameters small and structured
+- leave detailed choice to the app UI when possible
 
-Bad tool design:
+Bad tools:
 
 - giant kitchen-sink parameter objects
 - requiring the model to guess UI-only details
@@ -126,7 +139,7 @@ Bad tool design:
 - `vocab_builder_start_session`
 - `math_defender_start_run`
 
-### Tool schema tips for agents
+### Tool schema tips
 
 - prefer `type: "object"`
 - set `additionalProperties: false`
@@ -189,7 +202,7 @@ If your app wants reminders:
 - ask for provider status with `auth.request`
 - request reminder creation with `capability.request`
 
-Your app UI should say something like:
+Your app UI should say things like:
 
 - `Add study time to Google Calendar`
 - `Error connecting to Google Calendar`
@@ -199,7 +212,7 @@ It should **not** say:
 - `Connect Google`
 - `Reconnect Google`
 
-Those flows belong to the platform, not the third-party app.
+Those flows belong to the platform, not the app iframe.
 
 ## Local development checklist
 
@@ -215,16 +228,16 @@ Recommended local setup:
 
 Related docs:
 
-- [chatbridge-local-setup.md](./chatbridge-local-setup.md)
-- [chatbridge-plugin-api.md](./chatbridge-plugin-api.md)
+- [Local setup](./chatbridge-local-setup.md)
+- [Plugin API](./chatbridge-plugin-api.md)
 
-## Submission workflow
+## Submit for review
 
 Third-party apps submit themselves through the public intake API.
 
-Use the example payload in:
+Start with:
 
-- [examples/chatbridge-registration-submission.example.json](./examples/chatbridge-registration-submission.example.json)
+- [example submission payload](./examples/chatbridge-registration-submission.example.json)
 
 Endpoint:
 
@@ -240,7 +253,7 @@ curl -X POST https://chatbridge-platform-web-production.up.railway.app/api/chatb
 
 ### What happens after submission
 
-A registration record moves through these states:
+A registration moves through these states:
 
 - `pending`
 - `approved`
@@ -248,15 +261,11 @@ A registration record moves through these states:
 - `published`
 - `disabled`
 
-Public intake is self-serve.
+Key point:
 
-Publication is approval-based.
-
-That means:
-
-- your app can submit itself without a platform code edit
-- a reviewer still decides whether it becomes available to students
-- a reviewed snapshot is what gets promoted, not your mutable live production URL
+- intake is self-serve
+- publication is review-gated
+- the thing that gets promoted is a **reviewed platform-hosted snapshot**, not your mutable live app URL
 
 ## Versioning rules
 
@@ -272,7 +281,7 @@ If an approved or published app changes behavior without a matching reviewed sna
 
 ## Definition of done
 
-A third-party app is submission-ready when all of these are true:
+Your app is submission-ready when all of these are true:
 
 1. `manifest.json` is valid
 2. `entryUrl` and `manifestUrl` share the same origin
@@ -289,16 +298,13 @@ A third-party app is submission-ready when all of these are true:
 
 Current reference apps:
 
-- Chess:
-  - `/Users/patrick/Code/gauntlet/7-chat-bridge/repos/chatbridge-plugin-chess/public/manifest.json`
-- Vocab Builder:
-  - `/Users/patrick/Code/gauntlet/7-chat-bridge/repos/chatbridge-plugin-vocab-builder/public/manifest.json`
-- Math Defender:
-  - `/Users/patrick/Code/gauntlet/7-chat-bridge/repos/chatbridge-plugin-math-defender/public/manifest.json`
+- [Chess manifest](https://github.com/plynch/chatbridge-plugin-chess/blob/main/public/manifest.json)
+- [Vocab Builder manifest](https://github.com/plynch/chatbridge-plugin-vocab-builder/blob/main/public/manifest.json)
+- [Math Defender manifest](https://github.com/plynch/chatbridge-plugin-math-defender/blob/main/public/manifest.json)
 
 ## Related source of truth
 
 - [ChatBridge plugin API](./chatbridge-plugin-api.md)
 - [Registration review verification](../submission/REGISTRATION_REVIEW_VERIFICATION.md)
-- `/Users/patrick/Code/gauntlet/7-chat-bridge/repos/chatbridge-platform/src/shared/chatbridge/contract.ts`
-- `/Users/patrick/Code/gauntlet/7-chat-bridge/repos/chatbridge-platform/server/web-server.mjs`
+- [Bridge contract](../src/shared/chatbridge/contract.ts)
+- [Server review and capability routes](../server/web-server.mjs)

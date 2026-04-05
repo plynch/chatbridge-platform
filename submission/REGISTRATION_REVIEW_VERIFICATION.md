@@ -1,26 +1,99 @@
 # Registration Review Verification
 
-This checklist exists so a reviewer can verify the third-party registration workflow quickly without needing to discover a hidden admin route by accident.
+This guide exists so a grader, reviewer, or developer can verify the third-party registration workflow quickly without needing to discover a hidden admin route by accident.
 
-## Why the reviewer UI is hidden by default
+## What the workflow is supposed to prove
+
+ChatBridge does **not** trust arbitrary third-party apps just because they submit a manifest.
+
+The review model is:
+
+1. developer submits a manifest URL
+2. platform validates and stores a registration record
+3. reviewer approves or rejects it
+4. publication binds the app to a reviewed platform-hosted snapshot
+5. disable acts as a kill switch if the app should be removed later
+
+## Why the full reviewer queue is hidden in production
 
 ChatBridge is a student-facing product. The internal reviewer queue is not part of the normal student workflow, so production keeps it hidden unless explicitly enabled.
 
 That is deliberate:
 
-- students should not see admin review controls
+- students should not see reviewer controls
 - reviewers still need a clear proof path
 - the registration workflow must be provable independently of the student UI
 
-## Fastest proof path: admin API
+## Fastest public proof path
+
+Open:
+
+- `/settings/reviews`
+
+That page is a **proof surface**, not the full reviewer console. It shows:
+
+- submit -> review -> publish / disable
+- reviewer-only API surfaces
+- workflow states
+- what the workflow proves about trust and safety
+
+This is the easiest path for a grader who wants to understand the model quickly.
+
+## How to tell whether you have pending reviews
+
+This is the part that is easy to miss:
+
+- the public `/settings/reviews` proof page does **not** show the live pending queue
+- to see actual pending reviews, you need either the internal reviewer UI enabled or the admin API
+
+### Option A: internal reviewer UI in a controlled environment
+
+Enable:
+
+```bash
+CHATBRIDGE_ENABLE_INTERNAL_PLUGIN_REVIEW=true
+```
+
+Then open:
+
+- `/settings/reviews`
+
+Paste the admin reviewer token, click `Load review queue`, and look for registrations with status:
+
+- `pending`
+
+### Option B: admin API
+
+Use:
+
+```bash
+curl https://chatbridge-platform-web-production.up.railway.app/api/chatbridge/registrations \
+  -H 'Authorization: Bearer <CHATBRIDGE_ADMIN_TOKEN>'
+```
+
+Then inspect the returned registrations and look for:
+
+- `"status": "pending"`
+
+If you have `jq`, this is the fastest idiot-proof filter:
+
+```bash
+curl -s https://chatbridge-platform-web-production.up.railway.app/api/chatbridge/registrations \
+  -H 'Authorization: Bearer <CHATBRIDGE_ADMIN_TOKEN>' \
+  | jq '.requests[] | select(.status == "pending") | {id, status, app: .manifest.name, version: .manifest.version, submittedAt: .createdAt}'
+```
+
+If that prints nothing, there are no pending reviews.
+
+## Fastest API proof path
 
 The workflow is fully testable through the platform API.
 
-Public intake:
+### Public intake
 
 - `POST /api/chatbridge/registrations`
 
-Reviewer-only endpoints:
+### Reviewer-only endpoints
 
 - `GET /api/chatbridge/registrations`
 - `GET /api/chatbridge/registrations/:id`
@@ -92,24 +165,13 @@ curl -X POST https://chatbridge-platform-web-production.up.railway.app/api/chatb
   }'
 ```
 
-## Optional proof path: internal reviewer UI
+## Workflow states
 
-If you want to see the same workflow through a UI in a controlled demo environment, enable:
-
-```bash
-CHATBRIDGE_ENABLE_INTERNAL_PLUGIN_REVIEW=true
-```
-
-Then open:
-
-- `/settings/reviews`
-
-That surface lets a reviewer:
-
-- load submitted registrations
-- approve or reject them with notes
-- publish an approved registration to a reviewed platform-hosted snapshot
-- disable a previously published app
+- `pending`: manifest accepted at intake, waiting for a reviewer decision
+- `approved`: passed review, not yet promoted into the runtime catalog
+- `rejected`: failed review and never becomes student-discoverable
+- `published`: bound to a reviewed snapshot under `/reviewed-apps/...` and live in the approved catalog
+- `disabled`: previously published app removed from the live catalog with review history preserved
 
 ## What to verify
 
@@ -122,9 +184,10 @@ The workflow should demonstrate:
 5. disable acts as a platform kill switch
 6. privileged reviewer and capability actions create persisted audit records
 
-## Relevant source files
+## Relevant docs and source
 
-- `docs/chatbridge-plugin-api.md`
-- `submission/PLUGIN_SYSTEM_DESIGN.md`
-- `server/web-server.mjs`
-- `src/renderer/routes/settings/reviews.tsx`
+- [Plugin API](../docs/chatbridge-plugin-api.md)
+- [Third-party app submission guide](../docs/third-party-app-submission.md)
+- [Plugin system design](./PLUGIN_SYSTEM_DESIGN.md)
+- [Server review routes](../server/web-server.mjs)
+- [Reviewer proof surface](../src/renderer/routes/settings/reviews.tsx)
