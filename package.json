@@ -289,7 +289,7 @@
   },
   "dependencies": {
     "@langfuse/otel": "^5.0.2",
-    "@langfuse/tracing": "^5.0.2",
+    "@langfuse/tracing": "^6.1.1",
     "@libsql/client": "^0.15.6",
     "@lobehub/icons": "^4.0.2",
     "@mastra/core": "^0.13.2",
