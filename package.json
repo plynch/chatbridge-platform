@@ -206,7 +206,7 @@
     "i18next": "^22.4.13",
     "i18next-parser": "^9.3.0",
     "identity-obj-proxy": "^3.0.0",
-    "immer": "^10.1.1",
+    "immer": "^11.2.10",
     "javascript-obfuscator": "^4.0.2",
     "jotai": "^2.1.0",
     "jotai-immer": "^0.4.1",
